@@ -118,9 +118,34 @@
   const FONTS = '/Font << /Helv << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> /HeBo << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >> >>';
 
   // Erscheinungsbild des Signaturfelds: in ein vorhandenes Feld (über der Linie) oder als eigener Stempel mit Rahmen
-  function stampStream(w, h, lines, boxed) {
+  function stampStream(w, h, lines, boxed, hw) {
     let s = '';
     if (boxed) s += `q 0.95 0.97 1 rg 0.12 0.31 0.85 RG 0.8 w 0.4 0.4 ${n2(w - 0.8)} ${n2(h - 0.8)} re B Q\n`;
+    if (hw && !boxed && w / h > 3.2) {
+      // breites, flaches Feld: Unterschrift links in voller Höhe, Name und Zeitpunkt rechts daneben
+      const k0 = (h - 2) / hw.h, iw0 = Math.min(hw.w * k0, w * 0.58), k = iw0 / hw.w, ih = hw.h * k;
+      s += `q ${n2(iw0)} 0 0 ${n2(ih)} 3 ${n2((h - ih) / 2)} cm /Hw Do Q\n`;
+      const tx = iw0 + 8, tw = w - tx - 2, fs = Math.max(4.5, Math.min(7, h * 0.22));
+      const tl = [[true, lines[0][1]], [false, 'digital signiert'], [false, lines[1][1].replace('Digital signiert · ', '')]];
+      const y0 = (h + tl.length * fs * 1.2) / 2 - fs;
+      s += 'BT 0.11 0.13 0.19 rg\n';
+      tl.forEach(([bold, t], i) => { s += `/${bold ? 'HeBo' : 'Helv'} ${n2(fs)} Tf 1 0 0 1 ${n2(tx)} ${n2(y0 - i * fs * 1.2)} Tm ${lit(fit(t, fs, tw))} Tj\n`; });
+      return s + 'ET\n';
+    }
+    if (hw) {
+      // gezeichnete Unterschrift oben, darunter klein Name und Zeitpunkt der digitalen Signatur
+      const small = boxed ? lines.slice(0, 2) : [[false, lines[0][1] + ' · ' + lines[1][1].replace('Digital signiert · ', 'digital signiert ')]];
+      const fs = boxed ? Math.max(5, Math.min(7, h * 0.13)) : Math.max(4.5, Math.min(6.5, h * 0.2));
+      const textH = small.length * fs * 1.25 + (boxed ? 3 : 1.5);
+      const aw = w - 10, ah = h - textH - (boxed ? 4 : 1);
+      if (ah > 4) {
+        const k = Math.min(aw / hw.w, ah / hw.h), iw = hw.w * k, ih = hw.h * k;
+        s += `q ${n2(iw)} 0 0 ${n2(ih)} 5 ${n2(textH + (ah - ih) / 2)} cm /Hw Do Q\n`;
+      }
+      s += 'BT 0.11 0.13 0.19 rg\n';
+      small.forEach(([bold, t], i) => { s += `/${bold ? 'HeBo' : 'Helv'} ${n2(fs)} Tf 1 0 0 1 5 ${n2((boxed ? 3 : 1.5) + (small.length - 1 - i) * fs * 1.25 + fs * 0.25)} Tm ${lit(fit(t, fs, w - 10))} Tj\n`; });
+      return s + 'ET\n';
+    }
     const fs = Math.max(5, Math.min(boxed ? 9 : 10, (h - 4) / (lines.length * 1.25)));
     const shown = lines.slice(0, Math.max(1, Math.floor((h - 3) / (fs * 1.25))));
     const top = boxed ? h - 4 - fs : (h + shown.length * fs * 1.25) / 2 - fs;
@@ -155,7 +180,8 @@
   }
 
   /* bytes: die PDF; o.field: Name eines leeren Signaturfelds; o.visible: {page, rect:[x,y,w,h]} für einen neuen Stempel;
-   * o.formValues: { Feldname: Wert } werden im selben Update eingetragen (Text, Auswahl, Kästchen). */
+   * o.formValues: { Feldname: Wert } werden im selben Update eingetragen (Text, Auswahl, Kästchen).
+   * o.handwriting: { png: Uint8Array } – gezeichnete Unterschrift, erscheint im Feld bzw. Stempel. */
   async function sign(bytes, o = {}) {
     const forge = await loadForge(), c = lsGet();
     if (!c) throw new Error('Kein Zertifikat eingerichtet.');
@@ -167,10 +193,22 @@
     if (tail.encrypted) throw new Error('Verschlüsselte PDFs können nicht signiert werden. Bitte zuerst den Schutz entfernen.');
     const doc = await PDFDocument.load(bytes, { updateMetadata: false });
     const ctx = doc.context, pages = doc.getPages(), meta = metaOf(forge, cert), now = new Date();
-    let next = Math.max(tail.size, ctx.largestObjectNumber + 1);
     const written = new Map(); // Objektnummer → { gen, text }
     const put = (ref, text) => written.set(ref.objectNumber, { gen: ref.generationNumber, text });
     const putObj = (ref, obj) => put(ref, obj.toString());
+    // gezeichnete Unterschrift (PNG mit Transparenz) als Bild einbetten – vor der Nummernvergabe, pdf-lib vergibt eigene Nummern
+    let hw = null, hwRes = '';
+    if (o.handwriting && o.handwriting.png) {
+      const before = ctx.largestObjectNumber;
+      const img = await doc.embedPng(o.handwriting.png); await img.embed();
+      hw = { w: img.width, h: img.height }; hwRes = ` /XObject << /Hw ${img.ref} >>`;
+      for (const [ref, obj] of ctx.enumerateIndirectObjects()) {
+        if (ref.objectNumber <= before) continue;
+        if (obj.getContents && obj.dict) { const data = toBin(obj.getContents()); obj.dict.set(N('Length'), PDFNumber.of(data.length)); put(ref, `${obj.dict.toString()}\nstream\n${data}\nendstream`); }
+        else putObj(ref, obj);
+      }
+    }
+    let next = Math.max(tail.size, ctx.largestObjectNumber + 1);
     const newRef = () => PDFRef.of(next++, 0);
     const stream = (ref, dictTxt, data) => put(ref, `<< ${dictTxt} /Length ${data.length} >>\nstream\n${data}\nendstream`);
 
@@ -246,7 +284,7 @@
       const { w, ref: wRef } = widgets[0];
       fd.set(N('V'), sigRef);
       const r = w.getRectangle(), apRef = newRef();
-      stream(apRef, `/Type /XObject /Subtype /Form /BBox [0 0 ${n2(r.width)} ${n2(r.height)}] /Resources << ${FONTS} >>`, stampStream(r.width, r.height, stampLines.slice(0, 2), false));
+      stream(apRef, `/Type /XObject /Subtype /Form /BBox [0 0 ${n2(r.width)} ${n2(r.height)}] /Resources << ${FONTS}${hwRes} >>`, stampStream(r.width, r.height, stampLines.slice(0, 2), false, hw));
       w.dict.set(N('AP'), ctx.obj({ N: apRef }));
       w.dict.set(N('F'), PDFNumber.of(4));
       put(f.acroField.ref, fd.toString());
@@ -260,7 +298,7 @@
       const vis = o.visible && pages[o.visible.page] ? o.visible : null, pg = vis ? pages[vis.page] : pages[0];
       const rect = vis ? [vis.rect[0], vis.rect[1], vis.rect[0] + vis.rect[2], vis.rect[1] + vis.rect[3]] : [0, 0, 0, 0];
       const apRef = newRef(), wRef = newRef();
-      stream(apRef, `/Type /XObject /Subtype /Form /BBox [0 0 ${n2(rect[2] - rect[0])} ${n2(rect[3] - rect[1])}] /Resources << ${FONTS} >>`, vis ? stampStream(rect[2] - rect[0], rect[3] - rect[1], stampLines, true) : '');
+      stream(apRef, `/Type /XObject /Subtype /Form /BBox [0 0 ${n2(rect[2] - rect[0])} ${n2(rect[3] - rect[1])}] /Resources << ${FONTS}${hwRes} >>`, vis ? stampStream(rect[2] - rect[0], rect[3] - rect[1], stampLines, true, hw) : '');
       put(wRef, `<< /Type /Annot /Subtype /Widget /FT /Sig /T ${enc(fieldName)} /V ${sigRef} /Rect [${rect.map(n2).join(' ')}] /F ${vis ? 4 : 132} /P ${pg.ref} /AP << /N ${apRef} >> >>`);
       // Seite: Annots ergänzen
       const ann = pg.node.get(N('Annots'));
