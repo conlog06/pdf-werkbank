@@ -6320,28 +6320,51 @@ async function hwToText() {
 }
 
 /* ---------- 6. Digitale Signatur ---------- */
-function signDialog() {
+/* Signiert wird möglichst die Originaldatei (inkrementell): Dann bleiben vorhandene Signaturen gültig und leere
+ * Signaturfelder lassen sich nutzen. Nur wenn Seiten in der Werkbank geändert wurden, wird zuerst neu gebaut. */
+function signPlan() {
+  const used = usedSources(), s = used.length === 1 ? S.sources.get(used[0]) : null;
+  const pristine = !!s && S.pages.length === s.pdf.numPages && S.pages.every((p, i) => p.src === s.id && p.idx === i && !p.rot && !p.annots.length && !hasCE(p));
+  const signed = used.some(id => WBSign.hasSignatures(S.sources.get(id).bytes));
+  const formValues = {};
+  if (s && S.formTouched.has(s.id)) for (const [k, v] of Object.entries(S.formVals)) if (k.startsWith(s.id + '|')) formValues[k.slice(s.id.length + 1)] = v;
+  return { s, pristine, signed, formValues };
+}
+async function signDialog() {
   if (!window.WBSign) { toast('Signieren ist hier nicht verfügbar.'); return; }
   const I = WBSign.info();
   if (!I) { certDialog(); return; }
+  commitEdit();
   const fmtD = t => new Date(t).toLocaleDateString('de-DE');
+  const plan = signPlan();
+  const fields = plan.s ? (await WBSign.sigFields(plan.s.bytes)).filter(f => !f.signed && f.page >= 0) : [];
+  const choose = !plan.pristine && plan.signed && plan.s; // Änderungen vorhanden, aber Original ist schon signiert
+  const fieldOpts = fields.map(f => `<option value="f:${esc(f.name)}">Feld „${esc(f.name)}“ (Seite ${f.page + 1})</option>`).join('');
   dialog('Digital signieren', `<div class="certcard">${icon('sig')}<span><b>${esc(I.name)}</b><small>${I.selfSigned ? 'Selbst erstelltes Zertifikat' : 'Ausgestellt von ' + esc(I.issuer)} · gültig bis ${fmtD(I.to)}</small></span><button type="button" class="btn" id="sgCert">Ändern</button></div>
     <div class="frow"><label class="fld"><span>Grund</span><select class="field" id="sgReason"><option>Ich bin der Verfasser dieses Dokuments</option><option>Ich stimme diesem Dokument zu</option><option>Geprüft und freigegeben</option><option value="">Ohne Angabe</option></select></label>
     <label class="fld"><span>Ort</span><input class="field" id="sgLoc" value="${esc(lsGet('pdfwb.sign.loc') || '')}" placeholder="z. B. Bielefeld"></label></div>
-    <div class="frow"><label class="fld"><span>Sichtbarer Stempel</span><select class="field" id="sgVis"><option value="last">Unten rechts auf der letzten Seite</option><option value="cur">Unten rechts auf dieser Seite</option><option value="first">Unten rechts auf der ersten Seite</option><option value="none">Unsichtbar</option></select></label>
+    <div class="frow"><label class="fld"><span>Unterschreiben in</span><select class="field" id="sgVis">${fieldOpts ? `<optgroup label="Signaturfelder im Dokument">${fieldOpts}</optgroup><optgroup label="Neuer Stempel">` : ''}<option value="last">Unten rechts auf der letzten Seite</option><option value="cur">Unten rechts auf dieser Seite</option><option value="first">Unten rechts auf der ersten Seite</option><option value="none">Unsichtbar</option>${fieldOpts ? '</optgroup>' : ''}</select></label>
     <label class="fld"><span>Zertifikats-Passwort</span><input class="field" id="sgPw" type="password" autocomplete="current-password"></label></div>
-    <p class="note" style="margin:0">Die Werkbank speichert eine signierte Kopie als PDF. Jede spätere Änderung an dieser Datei macht die Signatur ungültig.${I.selfSigned ? ' Bei selbst erstellten Zertifikaten zeigt Acrobat „Identität unbekannt“, die Unversehrtheit des Dokuments ist trotzdem prüfbar.' : ''}</p><p class="note" id="sgErr" style="color:var(--danger);margin:0"></p>`, 'Signieren und speichern', b => {
+    ${choose ? `<label class="chk"><input type="checkbox" id="sgOrig" checked> Originaldatei signieren – vorhandene Signaturen bleiben gültig, deine Änderungen an den Seiten werden dabei nicht übernommen</label>` : ''}
+    <p class="note" style="margin:0">Die Werkbank speichert eine signierte Kopie als PDF. Die Signatur wird angehängt, frühere Signaturen bleiben gültig, so können mehrere Personen nacheinander unterschreiben. Jede spätere Änderung an dieser Datei macht die Signatur ungültig.${!plan.pristine && plan.signed && !choose ? ' <b>Achtung:</b> Das Dokument besteht aus mehreren Dateien; vorhandene Signaturen werden beim Neubauen ungültig.' : ''}${I.selfSigned ? ' Bei selbst erstellten Zertifikaten zeigt Acrobat „Identität unbekannt“, die Unversehrtheit des Dokuments ist trotzdem prüfbar.' : ''}</p><p class="note" id="sgErr" style="color:var(--danger);margin:0"></p>`, 'Signieren und speichern', b => {
     const pw = $('#sgPw', b).value, vis = $('#sgVis', b).value;
     if (!pw) { $('#sgErr', b).textContent = 'Bitte das Passwort eingeben.'; return false; }
     const ok = $('#dlgOk'); ok.disabled = true; ok.textContent = 'Signiert …';
     (async () => {
       try {
         lsSet('pdfwb.sign.loc', $('#sgLoc', b).value.trim());
-        const bytes = await buildPdf(S.pages);
-        const pdf = await PL.PDFDocument.load(bytes, { updateMetadata: false }), pages = pdf.getPages();
-        const pi = vis === 'first' ? 0 : vis === 'cur' ? S.cur : pages.length - 1, pgx = pages[pi], { width: W } = pgx.getSize();
-        const visible = vis === 'none' ? null : { page: pi, rect: [W - 36 - 200, 34, 200, 52] };
-        const r = await WBSign.sign(bytes, { password: pw, reason: $('#sgReason', b).value, location: $('#sgLoc', b).value.trim(), visible });
+        const orig = plan.pristine || (choose && $('#sgOrig', b).checked);
+        const bytes = orig ? plan.s.bytes : await buildPdf(S.pages);
+        const o = { password: pw, reason: $('#sgReason', b).value, location: $('#sgLoc', b).value.trim() };
+        if (orig && Object.keys(plan.formValues).length) o.formValues = plan.formValues;
+        if (orig && vis.startsWith('f:')) o.field = vis.slice(2);
+        else if (vis !== 'none') {
+          const pdf = await PL.PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true }), pages = pdf.getPages();
+          const v = vis.startsWith('f:') ? 'last' : vis; // Feld nur in der Originaldatei vorhanden
+          const pi = v === 'first' ? 0 : v === 'cur' ? Math.min(S.cur, pages.length - 1) : pages.length - 1, { width: W } = pages[pi].getSize();
+          o.visible = { page: pi, rect: [W - 36 - 200, 34, 200, 52] };
+        }
+        const r = await WBSign.sign(bytes, o);
         closeDlg();
         await saveBytes(r.bytes, baseName() + ' (signiert).pdf');
         toast(`Signiert von ${r.meta.name} · ${r.time.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}`);
@@ -6396,12 +6419,17 @@ async function verifyDialog() {
   busy(true, 'Signaturen werden geprüft …');
   try {
     const rows = [];
-    for (const s of srcs) for (const r of await WBSign.verify(s.bytes)) rows.push({ ...r, file: s.name });
+    for (const s of srcs) {
+      const list = await WBSign.verify(s.bytes);
+      // die letzte Signatur deckt die ganze Datei ab und ist gültig → frühere Signaturen wurden nur durch weitere Unterschriften ergänzt
+      const last = list[list.length - 1], chainOk = !!last && last.valid && last.intact && last.coversAll;
+      list.forEach(r => rows.push({ ...r, file: s.name, laterSigned: !r.coversAll && chainOk }));
+    }
     busy(false);
     const changed = S.pages.some(p => p.annots.length || hasCE(p));
     dialog('Signaturen prüfen', `<div class="siglist">${rows.map(r => {
-      const good = r.valid && r.intact && r.coversAll;
-      const state = r.error ? r.error : !r.valid || !r.intact ? 'Ungültig – die Signatur passt nicht zum Inhalt.' : !r.coversAll ? 'Gültig, aber das Dokument wurde nach dem Signieren ergänzt.' : 'Gültig – seit dem Signieren unverändert.';
+      const good = r.valid && r.intact && (r.coversAll || r.laterSigned);
+      const state = r.error ? r.error : !r.valid || !r.intact ? 'Ungültig – die Signatur passt nicht zum Inhalt.' : r.laterSigned ? 'Gültig – danach wurde die Datei ergänzt und erneut signiert (z. B. weitere Unterschrift).' : !r.coversAll ? 'Gültig, aber das Dokument wurde nach dem Signieren ergänzt.' : 'Gültig – seit dem Signieren unverändert.';
       return `<div class="sigrow ${good ? 'ok' : 'bad'}">${icon(good ? 'check' : 'warn')}<span><b>${esc(r.name || 'Unbekannt')}</b>${r.email ? ` <small>${esc(r.email)}</small>` : ''}<br>${esc(state)}<small>${r.time ? 'Signiert am ' + new Date(r.time).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : ''}${r.reason ? ' · ' + esc(r.reason) : ''}${r.location ? ' · ' + esc(r.location) : ''}<br>${r.selfSigned ? 'Selbst ausgestelltes Zertifikat' : r.issuer ? 'Aussteller: ' + esc(r.issuer) : ''}${r.expired ? ' · Zertifikat war beim Signieren abgelaufen' : ''}</small></span></div>`;
     }).join('')}</div><p class="note" style="margin:0">Geprüft wird, ob die Datei seit dem Signieren unverändert ist und die Signatur zum Zertifikat passt. Ob der Aussteller vertrauenswürdig ist, zeigen Programme mit Vertrauensliste (z. B. Acrobat).${changed ? ' <b>Hinweis:</b> Deine Änderungen in der Werkbank sind nicht signiert; beim Speichern entsteht eine neue, unsignierte PDF.' : ''}</p>`, 'OK', () => true);
     $('#dlgCancel').hidden = true;
