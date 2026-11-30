@@ -344,7 +344,7 @@ async function insertImages(files, p, at) {
   }
 }
 
-const sig = { mode: 'draw', ctx: null, down: false, last: null, w: 2.6, color: '#1b2a6b', has: false };
+const sig = { mode: 'draw', ctx: null, down: false, last: null, w: 2.6, color: '#1b2a6b', has: false, forSign: null }; // forSign: Rückruf, wenn für die digitale Signatur gezeichnet wird
 const sigCanvas = $('#sigCanvas');
 function openSig() {
   commitEdit();
@@ -352,7 +352,7 @@ function openSig() {
   $('#sigSaved').hidden = !lsGet('pdfwb.signature');
   requestAnimationFrame(() => { sizeSig(); setSigMode('draw'); });
 }
-function closeSig() { $('#sigModal').hidden = true; }
+function closeSig() { $('#sigModal').hidden = true; if (sig.forSign) { const cb = sig.forSign; sig.forSign = null; cb(null); } }
 function sizeSig() {
   const r = sigCanvas.getBoundingClientRect();
   sigCanvas.width = Math.max(300, Math.round(r.width * 2)); sigCanvas.height = Math.max(100, Math.round(r.height * 2));
@@ -417,6 +417,7 @@ function trimSig() {
   return { url: o.toDataURL('image/png'), w: o.width, h: o.height };
 }
 function useSignature(t) {
+  if (sig.forSign) { const cb = sig.forSign; sig.forSign = null; closeSig(); cb(t); return; }
   const id = registerImage(t.url, 'png', t.w, t.h);
   closeSig(); placeImage(id, 150);
 }

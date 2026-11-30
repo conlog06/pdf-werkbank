@@ -185,8 +185,11 @@ function signPlan() {
   if (s && S.formTouched.has(s.id)) for (const [k, v] of Object.entries(S.formVals)) if (k.startsWith(s.id + '|')) formValues[k.slice(s.id.length + 1)] = v;
   return { s, pristine, signed, formValues };
 }
-async function signDialog() {
+async function signDialog(drawn) {
   if (!window.WBSign) { toast('Signieren ist hier nicht verfügbar.'); return; }
+  // gezeichnete Unterschrift: frisch gezeichnet oder die gemerkte
+  let hand = drawn && drawn.url ? drawn : null;
+  if (!hand) try { hand = JSON.parse(lsGet('pdfwb.signature') || 'null'); } catch (e) { hand = null; }
   const I = WBSign.info();
   if (!I) { certDialog(); return; }
   commitEdit();
@@ -200,6 +203,7 @@ async function signDialog() {
     <label class="fld"><span>Ort</span><input class="field" id="sgLoc" value="${esc(lsGet('pdfwb.sign.loc') || '')}" placeholder="z. B. Bielefeld"></label></div>
     <div class="frow"><label class="fld"><span>Unterschreiben in</span><select class="field" id="sgVis">${fieldOpts ? `<optgroup label="Signaturfelder im Dokument">${fieldOpts}</optgroup><optgroup label="Neuer Stempel">` : ''}<option value="last">Unten rechts auf der letzten Seite</option><option value="cur">Unten rechts auf dieser Seite</option><option value="first">Unten rechts auf der ersten Seite</option><option value="none">Unsichtbar</option>${fieldOpts ? '</optgroup>' : ''}</select></label>
     <label class="fld"><span>Zertifikats-Passwort</span><input class="field" id="sgPw" type="password" autocomplete="current-password"></label></div>
+    <div class="row" style="align-items:center;gap:10px"><label class="chk" style="margin:0"><input type="checkbox" id="sgHw" ${hand ? 'checked' : 'disabled'}> Gezeichnete Unterschrift einfügen</label>${hand ? `<img src="${hand.url}" alt="Deine Unterschrift" style="max-height:34px;max-width:140px;background:#fff;border-radius:6px;padding:2px 6px">` : ''}<button type="button" class="btn" id="sgDraw">${hand ? 'Neu zeichnen' : 'Unterschrift zeichnen'}</button></div>
     ${choose ? `<label class="chk"><input type="checkbox" id="sgOrig" checked> Originaldatei signieren – vorhandene Signaturen bleiben gültig, deine Änderungen an den Seiten werden dabei nicht übernommen</label>` : ''}
     <p class="note" style="margin:0">Die Werkbank speichert eine signierte Kopie als PDF. Die Signatur wird angehängt, frühere Signaturen bleiben gültig, so können mehrere Personen nacheinander unterschreiben. Jede spätere Änderung an dieser Datei macht die Signatur ungültig.${!plan.pristine && plan.signed && !choose ? ' <b>Achtung:</b> Das Dokument besteht aus mehreren Dateien; vorhandene Signaturen werden beim Neubauen ungültig.' : ''}${I.selfSigned ? ' Bei selbst erstellten Zertifikaten zeigt Acrobat „Identität unbekannt“, die Unversehrtheit des Dokuments ist trotzdem prüfbar.' : ''}</p><p class="note" id="sgErr" style="color:var(--danger);margin:0"></p>`, 'Signieren und speichern', b => {
     const pw = $('#sgPw', b).value, vis = $('#sgVis', b).value;
@@ -212,12 +216,14 @@ async function signDialog() {
         const bytes = orig ? plan.s.bytes : await buildPdf(S.pages);
         const o = { password: pw, reason: $('#sgReason', b).value, location: $('#sgLoc', b).value.trim() };
         if (orig && Object.keys(plan.formValues).length) o.formValues = plan.formValues;
+        const withHand = hand && $('#sgHw', b).checked;
+        if (withHand) o.handwriting = { png: Uint8Array.from(atob(hand.url.split(',')[1]), ch => ch.charCodeAt(0)) };
         if (orig && vis.startsWith('f:')) o.field = vis.slice(2);
         else if (vis !== 'none') {
           const pdf = await PL.PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true }), pages = pdf.getPages();
           const v = vis.startsWith('f:') ? 'last' : vis; // Feld nur in der Originaldatei vorhanden
           const pi = v === 'first' ? 0 : v === 'cur' ? Math.min(S.cur, pages.length - 1) : pages.length - 1, { width: W } = pages[pi].getSize();
-          o.visible = { page: pi, rect: [W - 36 - 200, 34, 200, 52] };
+          o.visible = { page: pi, rect: [W - 36 - 200, 34, 200, withHand ? 66 : 52] };
         }
         const r = await WBSign.sign(bytes, o);
         closeDlg();
@@ -228,6 +234,7 @@ async function signDialog() {
     return false;
   });
   $('#sgCert').onclick = () => { closeDlg(); certDialog(); };
+  $('#sgDraw').onclick = () => { closeDlg(); sig.forSign = t => { $('#sigOk').textContent = 'Einfügen'; signDialog(t); }; openSig(); $('#sigOk').textContent = 'Übernehmen'; };
   setTimeout(() => { const f = $('#sgPw'); if (f && !COARSE) f.focus(); }, 50);
 }
 function certDialog() {
