@@ -64,3 +64,15 @@ self.addEventListener('fetch', e => {
     }
   })());
 });
+
+/* Klick auf eine Erinnerung: vorhandenes Fenster nach vorn holen oder die Bibliothek öffnen */
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || 'library.html', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const w = list.find(c => c.url.includes('library.html')) || list[0];
+    if (w) { await w.focus(); if (w.navigate && !w.url.includes('library.html')) return; return; }
+    return self.clients.openWindow(url);
+  })());
+});
