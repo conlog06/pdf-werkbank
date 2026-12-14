@@ -1420,7 +1420,7 @@
         ${!DESK && !standalone() ? `<div class="srow"><span class="t"><b>Als App installieren</b><small>Vollbild, eigenes Symbol, offline</small></span><button type="button" class="btn" data-go="install">Anleitung</button></div>` : ''}
         ${DESK && DESK.defaultPdf ? `<div class="srow"><span class="t"><b>Standard-Programm für PDFs</b><small id="stDefState">wird geprüft …</small></span><button type="button" class="btn" data-go="default">Festlegen</button></div>` : ''}
         ${DESK && DESK.settings ? `<label class="fld"><span>Doppelklick auf eine PDF im Explorer/Finder</span><select class="field" id="stOpenMode"><option value="edit">Direkt öffnen und in der Datei speichern (wie Acrobat)</option><option value="library">In die Bibliothek importieren</option></select></label>` : ''}
-        <div class="srow"><span class="t"><b>Fehlerprotokoll</b><small id="stDiag">${window.WBDiag ? WBDiag.count() + ' Einträge' : ''}</small></span>${DESK && DESK.showPath ? '<button type="button" class="btn" data-go="logs">Ordner</button> ' : ''}<button type="button" class="btn" data-go="diag">Kopieren</button></div>
+        <div class="srow"><span class="t"><b>Fehlerprotokoll</b><small id="stDiag">${window.WBDiag ? WBDiag.count() + ' Einträge' : ''}</small></span>${DESK && DESK.showPath ? '<button type="button" class="btn" data-go="logs">Ordner</button> ' : ''}<button type="button" class="btn" data-go="diag">Kopieren</button> <button type="button" class="btn" data-go="report">Problem melden</button></div>
         ${DESK && DESK.showPath ? `<div class="srow"><span class="t"><b>Sicherheitskopien</b><small>Vor dem ersten Überschreiben einer Datei legt die App eine Kopie des Originals an (die letzten 30).</small></span><button type="button" class="btn" data-go="backups">Ordner öffnen</button></div>` : ''}
         <div class="srow"><span class="t"><b>Tastenkürzel</b><small>Strg/⌘ K öffnet die Befehlssuche, im Editor zeigt „?“ alle Kürzel</small></span></div>
       </div>
@@ -1435,6 +1435,7 @@
           const h = e.target.closest('[data-th]'); if (h) { setTheme(h.dataset.th); $$('[data-th]', d).forEach(x => x.setAttribute('aria-pressed', String(x === h))); return; }
           const g = e.target.closest('[data-go]');
           if (g && g.dataset.go === 'default') { makeDefaultPdf(d); return; }
+          if (g && g.dataset.go === 'report') { close(); if (window.WBReport) WBReport.open(); return; }
           if (g && g.dataset.go === 'diag') { WBDiag.report().then(t => navigator.clipboard.writeText(t)).then(() => toast('Fehlerprotokoll kopiert'), () => toast('Kopieren nicht möglich')); return; }
           if (g && (g.dataset.go === 'logs' || g.dataset.go === 'backups')) { DESK.showPath(g.dataset.go); return; }
           if (g) { const k = g.dataset.go; close(); if (k === 'sync') syncDialog(); else if (k === 'drive') driveDialog(); else if (k === 'cloud') cloudHub(); else if (k === 'install') installDialog(); else if (k === 'rules') rulesDialog(); else if (k === 'update' && window.WBUpdate) WBUpdate.check(true); return; }
@@ -1743,6 +1744,7 @@
       A('In allen Dokumenten suchen', () => $('#search').focus(), 'Strg+F', 'volltext suche'),
       A('Nach Updates suchen', () => { if (window.WBUpdate) WBUpdate.check(true); }, '', 'update version aktualisieren'),
       A('Einstellungen', () => settingsDialog(), '', 'optionen darstellung dunkel hell theme'),
+      A('Problem melden', () => window.WBReport && WBReport.open(), '', 'fehler bug bericht melden absturz hilfe support'),
       A('KI einrichten (ChatGPT, Claude)', () => settingsDialog('ai'), '', 'ki ai chatgpt claude openai schlüssel'),
       A('Dunkles Design', () => setTheme('dark'), '', 'theme nacht dunkel'), A('Helles Design', () => setTheme('light'), '', 'theme hell'),
     ];

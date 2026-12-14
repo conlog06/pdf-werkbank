@@ -1047,7 +1047,11 @@ function rqDistance(id) {
   const r = e.wrap.getBoundingClientRect(), v = viewer.getBoundingClientRect();
   return r.bottom < v.top ? v.top - r.bottom : r.top > v.bottom ? r.top - v.bottom : 0;
 }
+const SCR = { t: 0, top: 0, v: 0 };
+viewer.addEventListener('scroll', () => { const now = performance.now(), dt = now - SCR.t; if (dt > 0) SCR.v = dt > 200 ? 0 : Math.abs(viewer.scrollTop - SCR.top) / dt * 0.6 + SCR.v * 0.4; SCR.t = now; SCR.top = viewer.scrollTop; }, { passive: true });
 function rqPump() {
+  // beim schnellen Durchscrollen nicht jede vorbeifliegende Seite zeichnen, sondern kurz warten
+  if (SCR.v > 2.5 && performance.now() - SCR.t < 140) { clearTimeout(rqPump.t); rqPump.t = setTimeout(rqPump, 150); return; }
   while (RQ.running < RQ.max && RQ.queue.length) {
     // zuerst die Seite, die dem Sichtbereich am nächsten ist
     let bi = 0, bd = Infinity;
@@ -1241,7 +1245,7 @@ function setCurrent(i, fromScroll) {
   markThumbSel(); updateStatus();
   if (changed) rememberPos();
   if (changed && S.shareSess) { clearTimeout(setCurrent.t); setCurrent.t = setTimeout(() => S.shareSess && S.shareSess.setPage(S.cur), 600); }
-  if (changed && fromScroll) { const e = tels.get(S.pages[i].id); if (e && !work.classList.contains('nothumbs')) e.t.scrollIntoView({ block: 'nearest' }); }
+  if (changed && fromScroll) { clearTimeout(setCurrent.tt); setCurrent.tt = setTimeout(() => { const e = S.pages[S.cur] && tels.get(S.pages[S.cur].id); if (e && !work.classList.contains('nothumbs')) e.t.scrollIntoView({ block: 'nearest' }); }, 160); }
 }
 function scrollToPage(i) {
   const p = S.pages[i]; if (!p) return;
@@ -1255,10 +1259,10 @@ viewer.addEventListener('scroll', () => {
   scrollRaf = requestAnimationFrame(() => {
     scrollRaf = 0;
     const v = viewer.getBoundingClientRect(), line = v.top + v.height * 0.35;
-    for (let i = 0; i < S.pages.length; i++) {
-      const r = els.get(S.pages[i].id).wrap.getBoundingClientRect();
-      if (r.bottom >= line) { if (i !== S.cur) setCurrent(i, true); break; }
-    }
+    // Seiten liegen untereinander: binär suchen statt alle Seiten auszumessen (große Dokumente)
+    let lo = 0, hi = S.pages.length - 1, hit = hi;
+    while (lo <= hi) { const mid = (lo + hi) >> 1, e = els.get(S.pages[mid].id); if (!e) break; if (e.wrap.getBoundingClientRect().bottom >= line) { hit = mid; hi = mid - 1; } else lo = mid + 1; }
+    if (S.pages.length && hit !== S.cur) setCurrent(hit, true);
   });
 }, { passive: true });
 
@@ -7864,8 +7868,10 @@ function bindUI() {
     saveas: () => saveToFile(true), werkbank: saveWerkbank, collab: collabDialog, toolbar: toolbarDialog, keys: shortcutsDialog, present: () => setPresent(true), speak: () => speakDoc(), dictate, table: () => tableDialog(), qr: qrDialog, versions: versionsDialog, sepia: () => setSepia(!S.sepia), stats: statsDialog, marks: exportMarks, secure: secureDialog, photos: photosDialog, libpages: libPagesDialog,
     tools: toolsHub, organize: () => organizer(true), ocr: ocrDialog, compress: compressDialog, redactsearch: redactSearchDialog, field: () => fieldDialog(), detectfields: detectFields, compare: compareDialog, cloudopen: cloudOpen, cloudsave: cloudSaveDoc,
     record: () => (REC.mr ? recStop() : recStart()), recordings: recordingsDialog, learn: () => openSide('learn'), study: () => studyOverlay('learn'), tasks: () => openSide('tasks'), searchlib: libSearchDialog, split: () => (S2.el ? splitClose() : splitDialog()), hw2text: hwToText, sign: signDialog, verifysig: verifyDialog, cert: certDialog, convert: convertDialog, template: templateNew, autotoc: autoTocDialog, headfoot: headFootDialog,
-    cite: () => citeDialog(), citequote: () => citeQuote(), exam: examDialog, mindmap: mindmapOverlay, studystats: studyStatsDialog, pomodoro: () => (pomoState() ? pomoStop() : pomoStart()), formula: formulaTool, einvoice: einvoiceOpen, transcript: () => transcriptDialog(), asklib: () => askLibrary(), cardsx: cardsExchangeDialog, contract: contractDialog, ledger: () => { if (LIB) { libSave().finally(() => { location.href = 'library.html?view=ledger'; }); } else toast('Das Rechnungsbuch gibt es in der Bibliothek.'); }, savever: saveNamedVersion, tour: () => startTour(true), mailmerge: mailMergeDialog, receipts: receiptsDialog, batch: batchOpen, pdfa: pdfaDialog, a11y: a11yDialog };
+    cite: () => citeDialog(), citequote: () => citeQuote(), exam: examDialog, mindmap: mindmapOverlay, studystats: studyStatsDialog, pomodoro: () => (pomoState() ? pomoStop() : pomoStart()), formula: formulaTool, einvoice: einvoiceOpen, transcript: () => transcriptDialog(), asklib: () => askLibrary(), cardsx: cardsExchangeDialog, contract: contractDialog, ledger: () => { if (LIB) { libSave().finally(() => { location.href = 'library.html?view=ledger'; }); } else toast('Das Rechnungsbuch gibt es in der Bibliothek.'); }, savever: saveNamedVersion, tour: () => startTour(true), report: () => { if (window.WBReport) WBReport.open(); }, mailmerge: mailMergeDialog, receipts: receiptsDialog, batch: batchOpen, pdfa: pdfaDialog, a11y: a11yDialog };
   ACTS_REF = ACTS;
+  /* für „Problem melden“: nur Umfang, keine Inhalte oder Namen */
+  window.WB_DOCINFO = () => (S.pages.length ? `${S.pages.length} Seiten, ${S.sources.size} Quelle(n)` : 'keines offen');
   $('[data-act="share"]').hidden = !canShareFiles();
   $('#mPencil').hidden = !COARSE;
   setNight(lsGet('pdfwb.night') === '1'); if (lsGet('pdfwb.sepia') === '1') setSepia(true);
