@@ -220,6 +220,7 @@ async function recStart() {
   catch (e) { toast(e && e.name === 'NotAllowedError' ? 'Kein Zugriff aufs Mikrofon. Bitte in den Einstellungen des Browsers bzw. des Systems erlauben.' : 'Kein Mikrofon gefunden.'); return; }
   const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported(m)) || '';
   const mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 40000 } : {});
+  REC.lec = window.WBUni ? WBUni.now() : null; // laufende Vorlesung aus dem Stundenplan
   Object.assign(REC, { mr, stream, id: uid('r'), t0: performance.now(), paused: 0, pauseAt: 0, chunks: [], mime: mr.mimeType || mime || 'audio/webm', known: new Set(allAnnots().map(x => x.a.id)) });
   mr.ondataavailable = e => { if (e.data && e.data.size) REC.chunks.push(e.data); };
   mr.onstop = recFinish;
@@ -248,7 +249,8 @@ function recFinish() {
   clearInterval(REC.timer);
   const blob = new Blob(REC.chunks, { type: REC.mime }), id = REC.id, n = (S.recs || []).length + 1;
   S.recs = S.recs || [];
-  S.recs.push({ id, name: `Aufnahme ${n} · ${new Date().toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`, mime: REC.mime, dur: Math.round(REC.dur || 0), at: Date.now() });
+  const lec = REC.lec; REC.lec = null;
+  S.recs.push({ id, name: `${lec ? lec.ev.title : 'Aufnahme ' + n} · ${new Date().toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`, mime: REC.mime, dur: Math.round(REC.dur || 0), at: Date.now() });
   S.audio.set(id, blob); txLiveStop(id);
   if (REC.bar) REC.bar.remove();
   Object.assign(REC, { mr: null, stream: null, bar: null, chunks: [], known: null });
@@ -256,6 +258,8 @@ function recFinish() {
   markDirty(); persistAudio();
   const linked = allAnnots().filter(x => x.a.rec === id).length;
   toast(`Aufnahme gespeichert (${fmtDur(S.recs[S.recs.length - 1].dur)}) · ${linked} ${linked === 1 ? 'Notiz' : 'Notizen'} verknüpft`);
+  // Dokument liegt noch lose in der Bibliothek: in den Ordner des Moduls legen
+  if (lec && lec.mod && lec.mod.folder && S.lib && LIB) LIB.all().then(all => { const it = all.find(i => i.id === S.lib.id); if (it && !it.folder) return LIB.move([it.id], lec.mod.folder).then(() => toast(`Im Ordner „${lec.mod.name}“ abgelegt`)); }).catch(() => {});
 }
 /* neue Elemente bekommen die Stelle in der Aufnahme (wird bei jeder Änderung aufgerufen) */
 function recStamp() {
