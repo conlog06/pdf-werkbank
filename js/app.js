@@ -2570,7 +2570,7 @@ async function runFind(q) {
     }
     // eigene Notizen, Textfelder, Kommentare
     for (const an of p.annots) {
-      const t = [an.text, an.comment].filter(Boolean).join(' '); if (!t) continue;
+      const t = [an.text, an.comment, an.ink].filter(Boolean).join(' '); if (!t) continue;
       const ft = foldAcc(t); rx.lastIndex = 0; const mm = rx.exec(ft); if (!mm) continue;
       hits.push({ pid: p.id, aid: an.id, ctx: [t.slice(Math.max(0, mm.index - 30), mm.index), t.slice(mm.index, mm.index + mm[0].length), t.slice(mm.index + mm[0].length, mm.index + mm[0].length + 50)], own: an.t });
     }
@@ -2626,7 +2626,7 @@ function findList(show) {
   const per = new Map(); f.hits.forEach(h => { if (h.pid) per.set(h.pid, (per.get(h.pid) || 0) + 1); });
   box.innerHTML = `<div class="fl-h"><span>${f.hits.length ? `${f.hits.length} ${f.hits.length === 1 ? 'Treffer' : 'Treffer'} auf ${per.size} ${per.size === 1 ? 'Seite' : 'Seiten'}` : 'Keine Treffer'}</span>
     <label title="Groß- und Kleinschreibung beachten"><input type="checkbox" data-fo="case" ${FIND_OPT.case ? 'checked' : ''}>Aa</label><label title="Nur ganze Wörter"><input type="checkbox" data-fo="word" ${FIND_OPT.word ? 'checked' : ''}>Wort</label></div>
-    <div class="fl-l">${f.hits.slice(0, 300).map((h, i) => `<button type="button" class="fl-r${i === f.i ? ' fl-on' : ''}" data-h="${i}"><span class="fl-p">${h.rid ? `${icon('mic')} ${fmtDur(h.t)}` : `S. ${pageNo(h.pid)}`}${h.aid ? ' · ' + ({ note: 'Notiz', text: 'Text', mark: 'Markierung' }[h.own] || 'Element') : ''}</span><span class="fl-c">${h.ctx[0] ? '…' + esc(h.ctx[0].replace(/\s+/g, ' ')) : ''}<mark>${esc(h.ctx[1])}</mark>${esc(h.ctx[2].replace(/\s+/g, ' '))}…</span></button>`).join('')}${f.hits.length > 300 ? `<p class="note" style="padding:6px 10px">… und ${f.hits.length - 300} weitere</p>` : ''}</div>
+    <div class="fl-l">${f.hits.slice(0, 300).map((h, i) => `<button type="button" class="fl-r${i === f.i ? ' fl-on' : ''}" data-h="${i}"><span class="fl-p">${h.rid ? `${icon('mic')} ${fmtDur(h.t)}` : `S. ${pageNo(h.pid)}`}${h.aid ? ' · ' + ({ note: 'Notiz', text: 'Text', mark: 'Markierung', pen: 'Handschrift' }[h.own] || 'Element') : ''}</span><span class="fl-c">${h.ctx[0] ? '…' + esc(h.ctx[0].replace(/\s+/g, ' ')) : ''}<mark>${esc(h.ctx[1])}</mark>${esc(h.ctx[2].replace(/\s+/g, ' '))}…</span></button>`).join('')}${f.hits.length > 300 ? `<p class="note" style="padding:6px 10px">… und ${f.hits.length - 300} weitere</p>` : ''}</div>
     ${LIB && window.WBSearch ? `<button type="button" class="fl-lib" data-fl="lib">${icon('search')}„${esc(f.q)}“ in der ganzen Bibliothek suchen</button>` : ''}`;
   if (show === true) box.hidden = false;
 }
@@ -3680,6 +3680,17 @@ async function buildPdfInner(pageList) {
     let sunk = !unders.length;
     for (const a of unders.concat(p.annots.filter(a => !(a.under && a.t !== 'note')))) {
       if (!sunk && !a.under) { sinkStream(pg); sunk = true; }
+      // erkannte Handschrift als unsichtbarer Text darüber: In jedem PDF-Programm durchsuchbar und kopierbar
+      if (a.ink && a.inkIds) {
+        try {
+          const ids = new Set(a.inkIds.split(',')), bs = p.annots.filter(x => ids.has(x.id)).map(bbox);
+          if (bs.length) {
+            const x0 = Math.min(...bs.map(b => b.x)), y0 = Math.min(...bs.map(b => b.y)), y1 = Math.max(...bs.map(b => b.y + b.h));
+            const font = await getFont('Helvetica', false), lines = a.ink.split('\n').filter(l => l.trim()), lh = (y1 - y0) / Math.max(1, lines.length), sz = clamp(lh * 0.75, 4, 48);
+            lines.forEach((ln, i) => { const [x, y] = T(x0, y0 + (i + 0.8) * lh); pg.drawText(clean(font, ln), { x, y, size: sz, font, opacity: 0, rotate: degrees(R) }); });
+          }
+        } catch (e) { console.warn('Handschrift-Text', e); }
+      }
       // als bearbeitbarer PDF-Kommentar speichern (mit eigener Darstellung)
       if (S.prefs.exportMarks === 'annots' && EXPORTABLE.has(a.t) && !a.under) {
         try { if (await exportAnnot(out, pg, a, T, R, getFont)) continue; } catch (e) { console.warn('Kommentar wird eingebettet', e); }
@@ -4291,7 +4302,8 @@ async function pageText(p) {
   }
   if (line) lines.push(line);
   const own = p.annots.filter(a => (a.t === 'text' || a.t === 'note') && a.text).map(a => (a.t === 'note' ? 'Notiz: ' : '') + a.text)
-    .concat(p.annots.filter(a => a.comment).map(a => 'Kommentar: ' + a.comment));
+    .concat(p.annots.filter(a => a.comment).map(a => 'Kommentar: ' + a.comment))
+    .concat(p.annots.filter(a => a.ink).map(a => 'Handschrift: ' + a.ink));
   return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), own };
 }
 /* Seite mit allen eigenen Elementen als JPEG (für Handschrift und Bilder) */
@@ -6317,6 +6329,7 @@ async function hwToText() {
       pushHist();
       const ids = new Set(strokes.map(a => a.id));
       if (!keep) pg.annots = pg.annots.filter(a => !ids.has(a.id));
+      else inkStore(strokes, t);
       const a = { id: uid(), t: 'text', text: t, size, font: 'Helvetica', bold: false, color: col, x: r2(bb.x0), y: r2(keep ? bb.y1 + 6 : bb.y0) };
       pg.annots.push(a); S.msel = null; drawAnnots(pg); markDirty(); select(pg.id, a.id);
       toast(keep ? 'Text unter der Handschrift eingefügt' : `${strokes.length} ${strokes.length === 1 ? 'Strich' : 'Striche'} in Text umgewandelt`);
@@ -7869,7 +7882,7 @@ function bindUI() {
     tools: toolsHub, organize: () => organizer(true), ocr: ocrDialog, compress: compressDialog, redactsearch: redactSearchDialog, field: () => fieldDialog(), detectfields: detectFields, compare: compareDialog, cloudopen: cloudOpen, cloudsave: cloudSaveDoc,
     record: () => (REC.mr ? recStop() : recStart()), recordings: recordingsDialog, learn: () => openSide('learn'), study: () => studyOverlay('learn'), tasks: () => openSide('tasks'), searchlib: libSearchDialog, split: () => (S2.el ? splitClose() : splitDialog()), hw2text: hwToText, sign: signDialog, verifysig: verifyDialog, cert: certDialog, convert: convertDialog, template: templateNew, autotoc: autoTocDialog, headfoot: headFootDialog,
     cite: () => citeDialog(), citequote: () => citeQuote(), exam: examDialog, mindmap: mindmapOverlay, studystats: studyStatsDialog, pomodoro: () => (pomoState() ? pomoStop() : pomoStart()), formula: formulaTool, einvoice: einvoiceOpen, transcript: () => transcriptDialog(), asklib: () => askLibrary(), cardsx: cardsExchangeDialog, contract: contractDialog, ledger: () => { if (LIB) { libSave().finally(() => { location.href = 'library.html?view=ledger'; }); } else toast('Das Rechnungsbuch gibt es in der Bibliothek.'); }, savever: saveNamedVersion, tour: () => startTour(true), report: () => { if (window.WBReport) WBReport.open(); }, mailmerge: mailMergeDialog, receipts: receiptsDialog, batch: batchOpen, pdfa: pdfaDialog, a11y: a11yDialog };
-  ACTS_REF = ACTS;
+  ACTS_REF = Object.assign(ACTS, ACTS21);
   /* für „Problem melden“: nur Umfang, keine Inhalte oder Namen */
   window.WB_DOCINFO = () => (S.pages.length ? `${S.pages.length} Seiten, ${S.sources.size} Quelle(n)` : 'keines offen');
   $('[data-act="share"]').hidden = !canShareFiles();
@@ -8400,6 +8413,93 @@ function paletteProvider(q) {
 }
 if (window.WBPalette) window.WBPalette.add(paletteProvider);
 
+/* ======================= Version 2.1 ======================= */
+const ACTS21 = {};
+
+/* ---------- Handschrift durchsuchbar ----------
+ * Nach einer Schreibpause werden neue Striche zu Wortgruppen zusammengefasst und im Hintergrund erkannt
+ * (mit der KI, wenn eingerichtet, sonst mit der Texterkennung auf dem Gerät). Der Text hängt am ersten Strich
+ * der Gruppe (a.ink, a.inkIds) und wird in der Suche, der Bibliothekssuche und als unsichtbarer Text in der PDF gefunden. */
+const INK = { mode: lsGet('pdfwb.inkindex') || 'auto', t: 0, running: false, done: 0 };
+function inkStore(strokes, text) {
+  if (!strokes.length) return;
+  const head = strokes[0], ids = strokes.map(a => a.id).sort().join(',');
+  strokes.slice(1).forEach(a => { delete a.ink; delete a.inkIds; });
+  if (text && text.trim() && !/^\[\?\]$/.test(text.trim())) { head.ink = text.trim().slice(0, 2000); head.inkIds = ids; }
+  else { delete head.ink; head.inkIds = ids; } // leer erkannt: nicht jedes Mal neu versuchen
+}
+/* Striche zu Gruppen (Wörter/Zeilen) zusammenfassen: Rahmen, die sich mit etwas Abstand berühren */
+function inkClusters(p) {
+  const st = p.annots.filter(a => a.t === 'pen' && penKind(a) !== 'marker' && a.pts && a.pts.length > 1);
+  if (!st.length) return [];
+  const bs = st.map(bbox), par = st.map((_, i) => i);
+  const find = i => (par[i] === i ? i : (par[i] = find(par[i])));
+  for (let i = 0; i < st.length; i++) for (let j = i + 1; j < st.length; j++) {
+    const a = bs[i], b = bs[j], h = Math.max(8, Math.min(Math.max(a.h, b.h), 40));
+    const gx = h * 1.1, gy = h * 0.35;
+    if (a.x - gx < b.x + b.w && b.x - gx < a.x + a.w && a.y - gy < b.y + b.h && b.y - gy < a.y + a.h) par[find(i)] = find(j);
+  }
+  const g = new Map();
+  st.forEach((a, i) => { const r = find(i); if (!g.has(r)) g.set(r, []); g.get(r).push(a); });
+  // Reihenfolge wie geschrieben (erster Strich zuerst), Gruppen ohne Reste behalten
+  return [...g.values()].map(list => list.sort((a, b) => p.annots.indexOf(a) - p.annots.indexOf(b)));
+}
+function inkStale(group) {
+  const ids = group.map(a => a.id).sort().join(',');
+  return !group.some(a => a.inkIds === ids);
+}
+function inkSchedule() {
+  if (INK.mode === 'off') return;
+  clearTimeout(INK.t);
+  INK.t = setTimeout(inkRun, 3500);
+}
+async function inkRun() {
+  if (INK.running || INK.mode === 'off' || !S.pages.length) return;
+  if (drag) { inkSchedule(); return; } // gerade am Schreiben
+  const useAI = INK.mode !== 'ocr' && AIX && AIX.info().ready;
+  if (!useAI && !window.WBTools) return;
+  // aktuelle Seite zuerst
+  const order = [S.pages[S.cur]].concat(S.pages.filter((_, i) => i !== S.cur)).filter(Boolean);
+  const todo = [];
+  for (const p of order) for (const g of inkClusters(p)) if (inkStale(g)) todo.push([p, g]);
+  if (!todo.length) return;
+  INK.running = true;
+  let changed = 0;
+  try {
+    for (const [p, g] of todo.slice(0, 8)) {
+      if (!S.pages.includes(p) || !g.every(a => p.annots.includes(a))) continue;
+      const { c } = await inkCanvas(g);
+      let text = '';
+      try {
+        if (useAI) text = await AIX.ask({ instructions: 'Du transkribierst Handschrift. Gib NUR den geschriebenen Text zurück, ohne Kommentar. Zeichnungen, Pfeile oder Kritzeleien ohne Text: gib nichts zurück. Formeln in normaler Schreibweise.', messages: [{ role: 'user', text: 'Was steht hier?', images: [c.toDataURL('image/jpeg', 0.85)] }], maxTokens: 300 });
+        else { const r = await WBTools.recognizeImage(c, 'deu+eng'); text = (r.confidence == null || r.confidence > 45) ? r.text : ''; }
+      } catch (e) { if (useAI) { INK.mode === 'auto' && console.warn('Handschrift (KI)', e); break; } }
+      text = String(text || '').replace(/^```[a-z]*\n?|```$/g, '').replace(/[^\S\n]+/g, ' ').trim();
+      if (!g.every(a => p.annots.includes(a))) continue; // inzwischen gelöscht
+      inkStore(g, text); changed++;
+      if (text) INK.done++;
+    }
+  } finally { INK.running = false; }
+  if (changed) { markDirtyQuiet(); if (todo.length > 8) inkSchedule(); }
+}
+/* Speichern anstoßen, ohne die Rückgängig-Liste zu füllen */
+function markDirtyQuiet() { const was = S.dirty; S.dirty = true; updateTitle(); scheduleAutosave(); if (!was && S.file) fileState(); }
+{
+  const md = markDirty;
+  markDirty = function () { md.apply(this, arguments); inkSchedule(); };
+}
+function inkModeLabel() { return { auto: 'automatisch', ocr: 'nur auf dem Gerät', off: 'aus' }[INK.mode]; }
+ACTS21.inkindex = () => {
+  const n = S.pages.reduce((s, p) => s + p.annots.filter(a => a.ink).length, 0);
+  dialog('Handschrift durchsuchbar', `<p class="note" style="margin:0">Was du mit dem Stift schreibst, wird nach einer kurzen Pause im Hintergrund gelesen. Danach findet die Suche (Strg+F), die Bibliothekssuche und jedes andere PDF-Programm den Text – die Handschrift bleibt, wie sie ist.</p>
+    <div class="seg" role="radiogroup" style="margin:12px 0">${[['auto', 'Automatisch', 'KI, wenn eingerichtet, sonst auf dem Gerät'], ['ocr', 'Nur auf dem Gerät', 'nichts verlässt den Rechner, weniger genau'], ['off', 'Aus', '']].map(([k, l, d]) => `<label class="chkrow"><input type="radio" name="inkm" value="${k}" ${INK.mode === k ? 'checked' : ''}> <span><b>${l}</b>${d ? ` <small class="note">${d}</small>` : ''}</span></label>`).join('')}</div>
+    <p class="note" style="margin:0">In diesem Dokument: ${n} erkannte ${n === 1 ? 'Stelle' : 'Stellen'}.</p>`, 'Übernehmen', b => {
+    const v = (b.querySelector('input[name=inkm]:checked') || {}).value || 'auto';
+    INK.mode = v; lsSet('pdfwb.inkindex', v);
+    toast('Handschrift durchsuchbar: ' + inkModeLabel());
+    if (v !== 'off') { clearTimeout(INK.t); INK.t = setTimeout(inkRun, 300); }
+  });
+};
 /* ---------- Start ---------- */
 async function boot() {
   bindUI();

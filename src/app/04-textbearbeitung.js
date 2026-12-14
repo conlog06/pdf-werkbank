@@ -147,7 +147,7 @@ async function runFind(q) {
     }
     // eigene Notizen, Textfelder, Kommentare
     for (const an of p.annots) {
-      const t = [an.text, an.comment].filter(Boolean).join(' '); if (!t) continue;
+      const t = [an.text, an.comment, an.ink].filter(Boolean).join(' '); if (!t) continue;
       const ft = foldAcc(t); rx.lastIndex = 0; const mm = rx.exec(ft); if (!mm) continue;
       hits.push({ pid: p.id, aid: an.id, ctx: [t.slice(Math.max(0, mm.index - 30), mm.index), t.slice(mm.index, mm.index + mm[0].length), t.slice(mm.index + mm[0].length, mm.index + mm[0].length + 50)], own: an.t });
     }
@@ -203,7 +203,7 @@ function findList(show) {
   const per = new Map(); f.hits.forEach(h => { if (h.pid) per.set(h.pid, (per.get(h.pid) || 0) + 1); });
   box.innerHTML = `<div class="fl-h"><span>${f.hits.length ? `${f.hits.length} ${f.hits.length === 1 ? 'Treffer' : 'Treffer'} auf ${per.size} ${per.size === 1 ? 'Seite' : 'Seiten'}` : 'Keine Treffer'}</span>
     <label title="Groß- und Kleinschreibung beachten"><input type="checkbox" data-fo="case" ${FIND_OPT.case ? 'checked' : ''}>Aa</label><label title="Nur ganze Wörter"><input type="checkbox" data-fo="word" ${FIND_OPT.word ? 'checked' : ''}>Wort</label></div>
-    <div class="fl-l">${f.hits.slice(0, 300).map((h, i) => `<button type="button" class="fl-r${i === f.i ? ' fl-on' : ''}" data-h="${i}"><span class="fl-p">${h.rid ? `${icon('mic')} ${fmtDur(h.t)}` : `S. ${pageNo(h.pid)}`}${h.aid ? ' · ' + ({ note: 'Notiz', text: 'Text', mark: 'Markierung' }[h.own] || 'Element') : ''}</span><span class="fl-c">${h.ctx[0] ? '…' + esc(h.ctx[0].replace(/\s+/g, ' ')) : ''}<mark>${esc(h.ctx[1])}</mark>${esc(h.ctx[2].replace(/\s+/g, ' '))}…</span></button>`).join('')}${f.hits.length > 300 ? `<p class="note" style="padding:6px 10px">… und ${f.hits.length - 300} weitere</p>` : ''}</div>
+    <div class="fl-l">${f.hits.slice(0, 300).map((h, i) => `<button type="button" class="fl-r${i === f.i ? ' fl-on' : ''}" data-h="${i}"><span class="fl-p">${h.rid ? `${icon('mic')} ${fmtDur(h.t)}` : `S. ${pageNo(h.pid)}`}${h.aid ? ' · ' + ({ note: 'Notiz', text: 'Text', mark: 'Markierung', pen: 'Handschrift' }[h.own] || 'Element') : ''}</span><span class="fl-c">${h.ctx[0] ? '…' + esc(h.ctx[0].replace(/\s+/g, ' ')) : ''}<mark>${esc(h.ctx[1])}</mark>${esc(h.ctx[2].replace(/\s+/g, ' '))}…</span></button>`).join('')}${f.hits.length > 300 ? `<p class="note" style="padding:6px 10px">… und ${f.hits.length - 300} weitere</p>` : ''}</div>
     ${LIB && window.WBSearch ? `<button type="button" class="fl-lib" data-fl="lib">${icon('search')}„${esc(f.q)}“ in der ganzen Bibliothek suchen</button>` : ''}`;
   if (show === true) box.hidden = false;
 }

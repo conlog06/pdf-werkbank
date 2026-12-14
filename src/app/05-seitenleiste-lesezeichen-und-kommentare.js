@@ -609,6 +609,17 @@ async function buildPdfInner(pageList) {
     let sunk = !unders.length;
     for (const a of unders.concat(p.annots.filter(a => !(a.under && a.t !== 'note')))) {
       if (!sunk && !a.under) { sinkStream(pg); sunk = true; }
+      // erkannte Handschrift als unsichtbarer Text darüber: In jedem PDF-Programm durchsuchbar und kopierbar
+      if (a.ink && a.inkIds) {
+        try {
+          const ids = new Set(a.inkIds.split(',')), bs = p.annots.filter(x => ids.has(x.id)).map(bbox);
+          if (bs.length) {
+            const x0 = Math.min(...bs.map(b => b.x)), y0 = Math.min(...bs.map(b => b.y)), y1 = Math.max(...bs.map(b => b.y + b.h));
+            const font = await getFont('Helvetica', false), lines = a.ink.split('\n').filter(l => l.trim()), lh = (y1 - y0) / Math.max(1, lines.length), sz = clamp(lh * 0.75, 4, 48);
+            lines.forEach((ln, i) => { const [x, y] = T(x0, y0 + (i + 0.8) * lh); pg.drawText(clean(font, ln), { x, y, size: sz, font, opacity: 0, rotate: degrees(R) }); });
+          }
+        } catch (e) { console.warn('Handschrift-Text', e); }
+      }
       // als bearbeitbarer PDF-Kommentar speichern (mit eigener Darstellung)
       if (S.prefs.exportMarks === 'annots' && EXPORTABLE.has(a.t) && !a.under) {
         try { if (await exportAnnot(out, pg, a, T, R, getFont)) continue; } catch (e) { console.warn('Kommentar wird eingebettet', e); }

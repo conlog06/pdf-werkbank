@@ -167,6 +167,7 @@ async function hwToText() {
       pushHist();
       const ids = new Set(strokes.map(a => a.id));
       if (!keep) pg.annots = pg.annots.filter(a => !ids.has(a.id));
+      else inkStore(strokes, t);
       const a = { id: uid(), t: 'text', text: t, size, font: 'Helvetica', bold: false, color: col, x: r2(bb.x0), y: r2(keep ? bb.y1 + 6 : bb.y0) };
       pg.annots.push(a); S.msel = null; drawAnnots(pg); markDirty(); select(pg.id, a.id);
       toast(keep ? 'Text unter der Handschrift eingefügt' : `${strokes.length} ${strokes.length === 1 ? 'Strich' : 'Striche'} in Text umgewandelt`);

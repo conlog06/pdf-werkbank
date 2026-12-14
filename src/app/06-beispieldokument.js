@@ -444,7 +444,8 @@ async function pageText(p) {
   }
   if (line) lines.push(line);
   const own = p.annots.filter(a => (a.t === 'text' || a.t === 'note') && a.text).map(a => (a.t === 'note' ? 'Notiz: ' : '') + a.text)
-    .concat(p.annots.filter(a => a.comment).map(a => 'Kommentar: ' + a.comment));
+    .concat(p.annots.filter(a => a.comment).map(a => 'Kommentar: ' + a.comment))
+    .concat(p.annots.filter(a => a.ink).map(a => 'Handschrift: ' + a.ink));
   return { text: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), own };
 }
 /* Seite mit allen eigenen Elementen als JPEG (für Handschrift und Bilder) */
