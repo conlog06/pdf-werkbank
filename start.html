@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PDF Werkbank – PDFs bearbeiten, lernen, Rechnungen schreiben</title>
+<meta name="description" content="Kostenloser PDF-Editor und Notizbuch für Windows, Mac, Android und den Browser: Markieren mit Stift, Texte ändern, Vorlesungen aufnehmen, Lernkarten, Rechnungen und E-Rechnungen. Deine Dateien bleiben auf deinem Gerät.">
+<meta name="theme-color" content="#1f4fd8">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta property="og:title" content="PDF Werkbank">
+<meta property="og:description" content="PDF-Editor und Notizbuch: bearbeiten, markieren, lernen, Rechnungen schreiben. Kostenlos, ohne Konto, offline.">
+<meta property="og:image" content="site/editor.webp">
+<style>
+:root{--ink:#1b2130;--muted:#5f6878;--line:#dde1e8;--bg:#f6f7f9;--raise:#fff;--accent:#1f4fd8;--accent-soft:#e8eefc;--ok:#1a7f45;--r:16px;--f:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--shadow:0 1px 2px rgb(16 24 40/.06),0 12px 32px rgb(16 24 40/.10)}
+@media (prefers-color-scheme:dark){:root{--ink:#e8ebf1;--muted:#9aa3b2;--line:#2b3240;--bg:#12161d;--raise:#1a1f29;--accent:#6b8cff;--accent-soft:#1d2740;--shadow:0 1px 2px rgb(0 0 0/.3),0 12px 32px rgb(0 0 0/.35)}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--f);-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+img,video{max-width:100%;height:auto;display:block}
+.wrap{width:min(1120px,100% - 32px);margin:0 auto}
+nav.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;align-items:center;gap:20px;height:60px}
+.logo{white-space:nowrap;display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;color:var(--ink);text-decoration:none}
+.logo img{width:28px;height:28px}
+nav.top .links{display:flex;gap:18px;margin-left:auto;font-size:14.5px}
+nav.top .links a{color:var(--muted);text-decoration:none}nav.top .links a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 20px;border-radius:12px;font:600 15px var(--f);text-decoration:none;border:1px solid var(--line);background:var(--raise);color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn.p{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.sm{height:36px;padding:0 14px;font-size:14px;border-radius:10px}
+.btn svg{width:18px;height:18px;flex:none}
+.hero{padding:72px 0 40px;text-align:center}
+.hero h1{font-size:clamp(34px,6vw,60px);line-height:1.08;letter-spacing:-.02em;margin:0 auto 18px;max-width:900px}
+.hero h1 span{color:var(--accent)}
+.hero p.lead{font-size:clamp(17px,2.2vw,20px);color:var(--muted);max-width:680px;margin:0 auto 30px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.meta{margin-top:14px;font-size:13.5px;color:var(--muted)}
+.shot{margin:44px auto 0;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);border:1px solid var(--line);background:var(--raise)}
+.shot video{width:100%;height:auto;aspect-ratio:16/10;background:#fff}
+section{padding:64px 0}
+section h2{font-size:clamp(26px,4vw,38px);letter-spacing:-.015em;line-height:1.15;margin:0 0 10px}
+section .sub{color:var(--muted);max-width:680px;margin:0 0 32px;font-size:17px}
+.feat{display:grid;grid-template-columns:1fr 1.25fr;gap:40px;align-items:center}
+.feat.rev{grid-template-columns:1.25fr 1fr}.feat.rev .txt{order:2}
+.feat ul{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}
+.feat li{display:flex;gap:10px}.feat li::before{content:"";flex:none;width:20px;height:20px;margin-top:3px;border-radius:50%;background:var(--accent-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f4fd8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/12px no-repeat}
+.feat img{border-radius:12px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.tag{display:inline-block;font:600 12px var(--f);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--raise);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.card h3{margin:0 0 6px;font-size:17px}.card p{margin:0;color:var(--muted);font-size:15px}
+.dl{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.dl .card{display:flex;flex-direction:column;gap:10px}
+.dl .card.me{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.dl .card .btn{margin-top:auto}
+.dl small{color:var(--muted);font-size:13px}
+.phone{display:grid;grid-template-columns:auto 1fr;gap:40px;align-items:center}
+.phone img{width:260px;border-radius:28px;box-shadow:var(--shadow);border:8px solid #111}
+details{border-bottom:1px solid var(--line);padding:14px 0}
+details summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:16px}
+details summary::after{content:"+";color:var(--muted);font-weight:400;font-size:20px;line-height:1}
+details[open] summary::after{content:"–"}
+details p{margin:8px 0 0;color:var(--muted)}
+footer{border-top:1px solid var(--line);padding:32px 0 48px;color:var(--muted);font-size:14px}
+footer .wrap{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
+@media (max-width:860px){.feat,.feat.rev{grid-template-columns:1fr;gap:24px}.feat.rev .txt{order:0}.grid3{grid-template-columns:1fr}.dl{grid-template-columns:1fr 1fr}.phone{grid-template-columns:1fr;justify-items:center}nav.top .links a.opt{display:none}}
+@media (max-width:520px){nav.top .links{display:none}nav.top .btn{margin-left:auto}.dl{grid-template-columns:1fr}.hero{padding-top:44px}section{padding:44px 0}nav.top .links{gap:12px}}
+</style>
+</head>
+<body>
+<nav class="top"><div class="wrap">
+  <a class="logo" href="#"><img src="icons/icon.svg" alt="">PDF Werkbank</a>
+  <div class="links"><a class="opt" href="#lernen">Lernen</a><a class="opt" href="#buero">Büro</a><a href="#download">Download</a></div>
+  <a class="btn p sm" href="library.html">Im Browser öffnen</a>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <h1>PDFs bearbeiten, <span>lernen</span> und Rechnungen schreiben.</h1>
+  <p class="lead">Ein Editor und Notizbuch für Uni, Schule und Büro. Mit Stift markieren, Texte direkt in der PDF ändern, Vorlesungen aufnehmen, Lernkarten üben, E-Rechnungen erstellen. Kostenlos, ohne Konto – deine Dateien bleiben auf deinem Gerät.</p>
+  <div class="cta">
+    <a class="btn p" id="heroDl" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Herunterladen</span></a>
+    <a class="btn" id="heroWeb" href="library.html">Direkt im Browser starten</a>
+  </div>
+  <div class="meta" id="heroMeta">Windows · macOS · Android · iPad und jeder Browser</div>
+  <div class="shot"><video src="site/demo.mp4" poster="site/demo-poster.jpg" autoplay muted loop playsinline aria-label="Kurzvideo: mit dem Stift markieren und im Dokument suchen"></video></div>
+</div></header>
+
+<section><div class="wrap">
+  <div class="grid3">
+    <div class="card"><h3>Wie Papier, nur besser</h3><p>Füller mit Druckstärke, Textmarker, Formen, die sich selbst begradigen. Auf dem iPad mit Apple Pencil, am Rechner mit Maus oder Grafiktablett.</p></div>
+    <div class="card"><h3>Echte PDF-Bearbeitung</h3><p>Vorhandene Texte umschreiben, Seiten sortieren, schwärzen, Formulare ausfüllen, signieren, OCR für Scans, PDF/A fürs Archiv.</p></div>
+    <div class="card"><h3>Privat und offline</h3><p>Alles läuft lokal. Sync zwischen Geräten und Backups in Drive, Dropbox oder Nextcloud nur, wenn du es einschaltest.</p></div>
+  </div>
+</div></section>
+
+<section id="lernen"><div class="wrap">
+  <div class="feat">
+    <div class="txt">
+      <div class="tag">Studium</div>
+      <h2>Dein Semester an einem Ort.</h2>
+      <p class="sub">Stundenplan einlesen, Module mit ECTS und Noten führen – und jede Mitschrift landet automatisch im richtigen Ordner.</p>
+      <ul>
+        <li>Stundenplan als .ics aus HISinOne, Stud.IP, Moodle oder Outlook einlesen</li>
+        <li>„Jetzt: Mathe II“ – Mitschrift mit einem Tipp starten, Aufnahme wird nach der Vorlesung benannt</li>
+        <li>Notenschnitt nach ECTS, Countdown bis zur Prüfung, Erinnerungen aufs Handy</li>
+        <li>Handschrift wird durchsuchbar – auch in jedem anderen PDF-Programm</li>
+      </ul>
+    </div>
+    <img src="site/uni-plan.webp" alt="Studium: Wochenansicht des Stundenplans" width="1600" height="1000">
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="feat rev">
+    <div class="txt">
+      <div class="tag">Lernen</div>
+      <h2>Vom Skript zur Prüfung.</h2>
+      <p class="sub">Aus deinen Markierungen werden Lernkarten, aus der Vorlesung ein durchsuchbares Transkript.</p>
+      <ul>
+        <li>Lernkarten mit Wiederholung im richtigen Abstand, Export nach Anki</li>
+        <li>Probeklausur: die KI stellt Fragen zu deinem Skript und korrigiert</li>
+        <li>„Bibliothek fragen“: Antworten aus allen deinen Skripten, mit Seitenangabe</li>
+        <li>Rechner mit Live-Graphen, Formeln als LaTeX, Zitieren mit Seitenzahl</li>
+      </ul>
+    </div>
+    <img src="site/tools.webp" alt="Übersicht aller Werkzeuge" width="1600" height="1000">
+  </div>
+</div></section>
+
+<section id="buero"><div class="wrap">
+  <div class="feat">
+    <div class="txt">
+      <div class="tag">Büro</div>
+      <h2>Rechnungen ohne Extra-Programm.</h2>
+      <p class="sub">Für Selbstständige, Freiberufler und Kleinunternehmer: vom Angebot bis zur Steuererklärung.</p>
+      <ul>
+        <li>Angebot mit einem Klick in eine Rechnung umwandeln, Kunden im Adressbuch</li>
+        <li>E-Rechnung (ZUGFeRD, XRechnung), wiederkehrende Rechnungen, Mahnungen</li>
+        <li>Direkt per E-Mail senden, offene Posten im Blick</li>
+        <li>Belege scannen und die Summen als Ausfüllhilfe für die Anlage EÜR</li>
+      </ul>
+    </div>
+    <img src="site/office.webp" alt="Rechnungsbuch mit offenen und bezahlten Rechnungen" width="1600" height="1000">
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="feat rev">
+    <div class="txt">
+      <div class="tag">Bibliothek</div>
+      <h2>Alles wiederfinden.</h2>
+      <p class="sub">Ordner mit Farben, Favoriten, „Weiterlesen“ – und eine Suche, die auch im Text aller PDFs sucht.</p>
+      <ul>
+        <li>Volltextsuche über alle Dokumente, auch in Scans nach der Texterkennung</li>
+        <li>Automatische Regeln: neue Scans umbenennen, einsortieren, durchsuchbar machen</li>
+        <li>Sync zwischen Rechner, Tablet und Handy; Backup in deine Cloud</li>
+      </ul>
+    </div>
+    <img src="site/library.webp" alt="Bibliothek mit Ordnern und Dokumenten" width="1600" height="1000">
+  </div>
+</div></section>
+
+<section><div class="wrap phone">
+  <img src="site/phone.webp" alt="PDF Werkbank auf dem Handy" width="780" height="1688">
+  <div>
+    <div class="tag">Unterwegs</div>
+    <h2>Auch auf dem Handy.</h2>
+    <p class="sub">Als Android-App oder auf jedem Handy im Browser („Zum Startbildschirm hinzufügen“). Dokumente abfotografieren, Kassenbons scannen, Lernkarten in der Bahn wiederholen.</p>
+    <a class="btn" href="library.html">Im Browser ausprobieren</a>
+  </div>
+</div></section>
+
+<section id="download"><div class="wrap">
+  <h2>Herunterladen</h2>
+  <p class="sub">Die Apps sind kostenlos und aktualisieren sich selbst. <span id="relInfo"></span></p>
+  <div class="dl">
+    <div class="card" data-os="win"><h3>Windows</h3><small>Windows 10 und 11, 64 Bit</small><a class="btn p" data-asset="win" href="https://github.com/conlog06/pdf-werkbank-app/releases/latest">Für Windows laden</a></div>
+    <div class="card" data-os="mac"><h3>Mac</h3><small>Apple-Chip (M1 und neuer) oder Intel</small><a class="btn p" data-asset="mac-arm64" href="https://github.com/conlog06/pdf-werkbank-app/releases/latest">Apple-Chip</a><a class="btn sm" data-asset="mac-x64" href="https://github.com/conlog06/pdf-werkbank-app/releases/latest">Intel-Mac</a></div>
+    <div class="card" data-os="android"><h3>Android</h3><small>Android 7 und neuer · Installieren aus „unbekannten Quellen“ erlauben</small><a class="btn p" data-asset="apk" href="https://github.com/conlog06/pdf-werkbank-app/releases/latest">APK laden</a></div>
+    <div class="card" data-os="web"><h3>Browser</h3><small>Chrome, Edge, Firefox, Safari – auch iPad und iPhone, offline nutzbar</small><a class="btn p" href="library.html">Jetzt öffnen</a></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Häufige Fragen</h2>
+  <details><summary>Was kostet die PDF Werkbank?</summary><p>Nichts. Es gibt kein Abo und kein Konto. Die KI-Funktionen nutzen auf Wunsch deinen eigenen Schlüssel für ChatGPT oder Claude – dann zahlst du dort nur, was du verbrauchst.</p></details>
+  <details><summary>Werden meine Dateien hochgeladen?</summary><p>Nein. PDFs werden auf deinem Gerät bearbeitet und gespeichert. Nur wenn du Sync, ein Cloud-Backup oder die KI einschaltest, verlassen Daten das Gerät – und zwar zu dem Dienst, den du gewählt hast.</p></details>
+  <details><summary>Windows oder macOS warnt beim ersten Start. Ist das normal?</summary><p>Ja. Die Installationsdateien sind noch nicht mit einem kostenpflichtigen Herstellerzertifikat signiert. Unter Windows „Weitere Informationen › Trotzdem ausführen“, auf dem Mac Rechtsklick auf die App › „Öffnen“. Danach startet sie normal.</p></details>
+  <details><summary>Gibt es eine iPhone- oder iPad-App?</summary><p>Die Web-Version funktioniert in Safari wie eine App: Teilen › „Zum Home-Bildschirm“. Sie läuft im Vollbild, offline und mit Apple Pencil.</p></details>
+  <details><summary>Ersetzt die EÜR-Ausfüllhilfe einen Steuerberater?</summary><p>Nein. Sie ordnet deine erfassten Rechnungen und Belege den Kennzahlen der Anlage EÜR zu und spart Abtipparbeit. Abschreibungen, Privatanteile und Sonderfälle musst du selbst ergänzen und alles vor der Abgabe prüfen.</p></details>
+  <details><summary>Etwas funktioniert nicht – wohin damit?</summary><p>In der App unter Menü › „Problem melden“ oder direkt auf <a href="https://github.com/conlog06/pdf-werkbank/issues">GitHub</a>. Technische Angaben werden auf Wunsch angehängt, Dokumentinhalte nie.</p></details>
+</div></section>
+
+<footer><div class="wrap">
+  <span>PDF Werkbank</span>
+  <span><a href="library.html">Web-App</a> · <a href="https://github.com/conlog06/pdf-werkbank-app/releases">Alle Versionen</a> · <a href="https://github.com/conlog06/pdf-werkbank">Quellcode</a> · <a href="https://github.com/conlog06/pdf-werkbank/issues">Problem melden</a></span>
+</div></footer>
+
+<script>
+(function () {
+  'use strict';
+  // passendes System hervorheben
+  const ua = navigator.userAgent, os = /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'web' : /Mac/.test(ua) ? 'mac' : /Win/.test(ua) ? 'win' : 'web';
+  const card = document.querySelector(`.dl [data-os="${os}"]`); if (card) card.classList.add('me');
+  const hero = document.getElementById('heroDl');
+  const label = { win: 'Für Windows herunterladen', mac: 'Für Mac herunterladen', android: 'Android-App herunterladen', web: 'Jetzt im Browser öffnen' }[os];
+  hero.querySelector('span').textContent = label;
+  if (os === 'web') { hero.href = 'library.html'; document.getElementById('heroWeb').hidden = true; }
+  // Download-Links aus der neuesten Version
+  const pick = (assets, k) => assets.find(a => ({ win: /Setup.*\.exe$/i, 'mac-arm64': /mac-arm64\.dmg$/i, 'mac-x64': /mac-x64\.dmg$/i, apk: /\.apk$/i })[k].test(a.name));
+  fetch('https://api.github.com/repos/conlog06/pdf-werkbank-app/releases/latest').then(r => (r.ok ? r.json() : null)).then(rel => {
+    if (!rel || !rel.assets) return;
+    document.querySelectorAll('[data-asset]').forEach(a => { const x = pick(rel.assets, a.dataset.asset); if (x) { a.href = x.browser_download_url; a.title = `${x.name} · ${(x.size / 1048576).toFixed(0)} MB`; } });
+    // Browser melden auch auf Apple-Chips „Intel“; die meisten Macs seit 2020 haben Apple-Chips
+    const main = { win: 'win', mac: 'mac-arm64', android: 'apk' }[os];
+    const x = main && pick(rel.assets, main); if (x) hero.href = x.browser_download_url;
+    document.getElementById('relInfo').textContent = `Aktuell: Version ${String(rel.tag_name).replace(/^v/, '')} vom ${new Date(rel.published_at).toLocaleDateString('de-DE')}.`;
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>

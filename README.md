@@ -9,6 +9,29 @@ Eigener PDF-Editor, der komplett im Browser läuft: am Computer, auf dem iPad mi
 
 Beim ersten Start wird ein Beispieldokument geladen. Eigene Dateien öffnest du über **Öffnen** oder per Drag & Drop ins Fenster.
 
+## Neu in Version 2.1
+
+- **Startseite:** `start.html` stellt die Werkbank mit Video, Bildern und Download-Links (neueste Version automatisch) vor.
+- **Studium:** Semester und Module mit ECTS, Note, Prüfungstermin und Raum; Notenschnitt nach ECTS; jedes Modul bekommt auf Wunsch einen Ordner. Stundenplan als .ics (HISinOne, Stud.IP, Moodle, Outlook) einlesen, Wochenansicht. Läuft gerade eine Vorlesung, schlägt die Bibliothek „Mitschrift starten“ im richtigen Modulordner vor; Aufnahmen werden nach der Vorlesung benannt.
+- **Lern-Erinnerungen:** täglich zur gewählten Uhrzeit, vor Prüfungen (eine Woche und einen Tag vorher) und vor Vorlesungen. In der Android-App auch bei geschlossener App, im Browser und am Desktop solange die Werkbank offen ist.
+- **Handschrift durchsuchbar:** Nach einer Schreibpause wird Geschriebenes im Hintergrund gelesen (KI oder auf dem Gerät). Die Suche, die Bibliothekssuche und jedes andere PDF-Programm finden es (unsichtbarer Text in der gespeicherten PDF).
+- **Büro:** Kunden-Adressbuch, Angebote mit „In Rechnung umwandeln“, wiederkehrende Rechnungen (monatlich bis jährlich, werden beim Öffnen vorgeschlagen), Rechnung per E-Mail (Desktop: direkt per SMTP, Zugangsdaten verschlüsselt; sonst Teilen-Menü oder Mail-Programm).
+- **Ausfüllhilfe Anlage EÜR:** Einnahmen und Belege nach Kennzahlen (Formular 2025), Vorsteuer getrennt, Bewirtung 70/30, Hinweise zu GWG/AfA; als PDF oder CSV. Keine Steuerberatung.
+- **Problem melden:** Fehler werden lokal mitgeschrieben (ohne Dokumentinhalte, Pfade gekürzt). Nach einem Fehler bietet die App einen Bericht an – als GitHub-Issue, E-Mail oder zum Kopieren.
+- **Große PDFs:** Scrollen durch Hunderte Seiten ohne Ruckeln (Seitensuche per Binärsuche, kein Rendern beim schnellen Durchfliegen, Vorschaubilder gedrosselt).
+- **English interface (beta):** ⋯ › Hilfe › „English interface“ bzw. Bibliothek › Einstellungen › Sprache. Menüs, Werkzeuge, Bibliothek und die wichtigsten Dialoge sind übersetzt, der Rest bleibt deutsch.
+- **Handy:** Kopfzeile passt auf schmale Displays (360 px) in eine Zeile.
+
+### Testen auf echten Geräten
+
+Automatisch getestet wird in Chromium (Desktop- und Handy-Größe). Vor einem Release auf echten Geräten kurz prüfen:
+
+- **iPad + Apple Pencil (Safari, als Web-App installiert):** Schreiben mit Druck, „Nur Pencil zeichnet“, Handballen auflegen, zwei Finger zoomen, Doppeltippen am Pencil, offline starten.
+- **Android-App:** PDF aus Dateien öffnen, Speichern über Teilen, Foto einfügen (Zuschnitt), Erinnerung kommt bei geschlossener App, Aufnahme mit Bildschirm aus.
+- **Windows:** Doppelklick auf PDF öffnet direkt, Speichern überschreibt (Sicherheitskopie), SmartScreen-Hinweis beim ersten Start, Rechnung per SMTP.
+- **Mac (Apple-Chip und Intel):** Gatekeeper-Hinweis, Öffnen aus dem Finder, Trackpad-Zoom.
+- **Große Datei:** 500+ Seiten öffnen, schnell scrollen, suchen, speichern.
+
 ## Neu in Version 2.0
 
 - **Suche neu:** findet Treffer auch über Zeilenumbrüche und Silbentrennung, in eigenen Notizen und Textfeldern und in Vorlesungs-Transkripten. Trefferliste mit Zusammenhang, Optionen für Groß-/Kleinschreibung und ganze Wörter, Sprung in die Bibliothekssuche. In schmalen Fenstern klappt die Kopfzeile schrittweise ein; die Suche wird zum Symbol und öffnet sich über der Leiste.

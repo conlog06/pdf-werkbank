@@ -19,7 +19,7 @@ try {
   {
     const { p, ctx, errors } = await page();
     await p.goto(BASE + 'index.html'); await p.waitForSelector('.page canvas');
-    const mods = await p.evaluate(() => ['WBTools', 'WBConvert', 'WBTemplates', 'WBSign', 'WBCite', 'WBPdfA', 'WBEInvoice', 'WBStats', 'WBScan', 'WBBatch', 'WBLibChat', 'WBAnki', 'WBLedger', 'WBTasks'].filter(k => !window[k]));
+    const mods = await p.evaluate(() => ['WBTools', 'WBConvert', 'WBTemplates', 'WBSign', 'WBCite', 'WBPdfA', 'WBEInvoice', 'WBStats', 'WBScan', 'WBBatch', 'WBLibChat', 'WBAnki', 'WBLedger', 'WBTasks', 'WBUni', 'WBReport', 'WBI18n'].filter(k => !window[k]));
     ok(!mods.length, 'Module geladen ' + mods.join(','));
     // Suche mit Trefferliste
     await p.keyboard.press('Control+f'); await p.keyboard.type('werkbank'); await p.waitForTimeout(1200);
@@ -61,6 +61,38 @@ try {
       return { gross: m.gross, part: z.part };
     });
     ok(r.gross === 100 && r.part === 3, 'ZUGFeRD erzeugt und gelesen');
+    await ctx.close();
+  }
+  // 5 Version 2.1: Studium, Büro, Problem melden, Englisch, schmales Handy
+  {
+    const { p, ctx, errors } = await page();
+    await p.goto(BASE + 'library.html'); await p.waitForSelector('#nav .nitem');
+    const r = await p.evaluate(async () => {
+      const U = WBUni; U.addSemester({}); U.addModule({ name: 'Mathematik II', ects: 8, grade: '1,7' }); U.addModule({ name: 'Rechnernetze', ects: 5, grade: '2,4' });
+      const ics = 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:VL Mathematik II\nDTSTART:20261013T101500\nDTEND:20261013T114500\nRRULE:FREQ=WEEKLY;BYDAY=TU,TH;COUNT=20\nEXDATE:20261015T101500\nEND:VEVENT\nBEGIN:VEVENT\nSUMMARY:Klausur Mathematik II\nDTSTART:20270215T090000\nDTEND:20270215T110000\nEND:VEVENT\nEND:VCALENDAR';
+      const imp = U.importIcs(ics);
+      const wk = U.week(new Date(2026, 9, 12)).length, now = U.now(new Date(2026, 9, 20, 10, 30));
+      const P = { name: 'Max', kleinunternehmer: false, vat: '19', terms: 14 }; WBTemplates.saveProfile(P);
+      const data = { profile: WBTemplates.profile(), to: 'Kunde GmbH\nStr. 2', toName: 'Kunde GmbH', no: 'RE-T1', date: '02.01.2026', items: [{ desc: 'X', qty: '1', price: '100' }], terms: 14, formal: true };
+      await WBTemplates.create('invoice', data); WBLedger.update('RE-T1', { paid: +new Date(2026, 0, 10) });
+      const a = WBLedger.anlage(2026, [{ date: '05.03.2026', total: 119, vatRate: 19, cat: 'Büromaterial' }], { klein: false });
+      return { exams: imp.exams, wk, now: now && now.mod && now.mod.name, avg: U.average(U.data().modules).grade, kz112: (a.rows.find(x => x.kz === 112) || {}).amount, kz229: (a.rows.find(x => x.kz === 229) || {}).amount, profit: a.profit, mod: U.data().modules[0].exam };
+    });
+    ok(r.exams === 1 && r.wk === 1 && r.now === 'Mathematik II' && r.mod, 'Stundenplan: Termine, Ausnahmen, laufende Vorlesung, Prüfung ' + JSON.stringify(r));
+    ok(r.avg === 1.9, 'Notenschnitt nach ECTS ' + r.avg);
+    ok(r.kz112 === 100 && r.kz229 === 100 && r.profit === 0, 'Anlage EÜR Kennzahlen');
+    await p.evaluate(() => WBReport.open({ text: 'Test' }));
+    ok(/Version/.test(await p.textContent('.wbr pre')), 'Problem melden mit technischen Angaben');
+    ok(!errors.length, '2.1 ohne Fehler ' + errors.join(' | '));
+    await p.evaluate(() => localStorage.setItem('pdfwb.lang', 'en')); await p.reload(); await p.waitForSelector('#nav .nitem'); await p.waitForTimeout(300);
+    ok(/Documents/.test(await p.textContent('#nav')), 'Englische Oberfläche');
+    await ctx.close();
+  }
+  {
+    const { p, ctx } = await page({ width: 360, height: 740 });
+    await p.goto(BASE + 'index.html'); await p.waitForSelector('.page canvas');
+    const h = await p.$eval('.top', e => e.getBoundingClientRect().height);
+    ok(h < 70, 'Kopfzeile bei 360px einzeilig (' + Math.round(h) + 'px)');
     await ctx.close();
   }
 } catch (e) { console.error(e); failed++; }

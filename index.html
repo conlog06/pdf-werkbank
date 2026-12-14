@@ -744,6 +744,14 @@ body:not(.present) #presNum{display:none}
 .stattbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .stattbl td{padding:6px 4px;border-bottom:1px solid var(--line)}
 .stattbl td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+/* 2.1: Kopfzeile auf schmalen Handys in einer Zeile */
+@media (max-width:480px){
+  .top{gap:4px;padding:6px 8px}
+  .top>.grow{flex:1 1 0;min-width:0}
+  .top .ibtn{width:38px;min-width:38px}
+  .top .grp{gap:2px}
+}
+@media (max-width:400px){ .top .brand{display:none} }
 </style>
 </head>
 <body>
