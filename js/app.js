@@ -8493,6 +8493,8 @@ function markDirtyQuiet() { const was = S.dirty; S.dirty = true; updateTitle(); 
   markDirty = function () { md.apply(this, arguments); inkSchedule(); };
 }
 function inkModeLabel() { return { auto: 'automatisch', ocr: 'nur auf dem Gerät', off: 'aus' }[INK.mode]; }
+ACTS21.lang = () => { if (window.WBI18n) WBI18n.set(WBI18n.lang === 'en' ? 'de' : 'en'); };
+if (window.WBI18n && WBI18n.lang === 'en') document.addEventListener('DOMContentLoaded', () => { const b = document.querySelector('[data-act=lang]'); if (b) b.textContent = 'Deutsche Oberfläche'; });
 ACTS21.inkindex = () => {
   const n = S.pages.reduce((s, p) => s + p.annots.filter(a => a.ink).length, 0);
   dialog('Handschrift durchsuchbar', `<p class="note" style="margin:0">Was du mit dem Stift schreibst, wird nach einer kurzen Pause im Hintergrund gelesen. Danach findet die Suche (Strg+F), die Bibliothekssuche und jedes andere PDF-Programm den Text – die Handschrift bleibt, wie sie ist.</p>

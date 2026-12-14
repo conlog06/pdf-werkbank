@@ -1739,6 +1739,7 @@
         <div class="fld"><span>Farbschema</span></div>
         <div class="thm">${[['', 'Wie das System'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button type="button" data-th="${k}" aria-pressed="${k === th}">${l}</button>`).join('')}</div>
         <label class="fld"><span>Größe der Cover</span><input type="range" id="stTile" min="110" max="280" step="10" value="${tileSize()}" style="accent-color:var(--accent)"></label>
+        <label class="fld"><span>Sprache</span><select class="field notranslate" id="stLang"><option value="de">Deutsch</option><option value="en" ${window.WBI18n && WBI18n.lang === 'en' ? 'selected' : ''}>English (beta, teilweise)</option></select></label>
         <label class="fld"><span>Ansicht</span><select class="field" id="stLayout"><option value="grid"${V.layout === 'grid' ? ' selected' : ''}>Kacheln</option><option value="list"${V.layout === 'list' ? ' selected' : ''}>Liste</option></select></label>
       </div>
       ${AI ? `<div data-p="ai" hidden><p class="lead" style="margin-top:0">Der KI-Assistent im Editor fasst zusammen, beantwortet Fragen zum PDF, erstellt Lernkarten und liest Handschrift.</p><div id="stAI"></div></div>` : ''}
@@ -1762,6 +1763,7 @@
         const show = t => { $$('[data-t]', d).forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === t))); $$('[data-p]', d).forEach(p => { p.hidden = p.dataset.p !== t; }); };
         show(tab);
         if (AI) AI.renderSetup(d.querySelector('#stAI'), { onChange: renderAIState });
+        const sl = d.querySelector('#stLang'); if (sl && window.WBI18n) sl.onchange = () => WBI18n.set(sl.value);
         d.addEventListener('click', e => {
           const t = e.target.closest('[data-t]'); if (t) { show(t.dataset.t); return; }
           const h = e.target.closest('[data-th]'); if (h) { setTheme(h.dataset.th); $$('[data-th]', d).forEach(x => x.setAttribute('aria-pressed', String(x === h))); return; }
