@@ -49,7 +49,7 @@
     more: 'M5 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2zM12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2zM19 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2z',
     chev: 'M9 6l6 6-6 6', check: 'M5 12.5l4.5 4.5L19 7', close: 'M6 6l12 12M18 6L6 18',
     trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
-    chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', euro: 'M17 6a7 7 0 1 0 0 12M4 10h10M4 14h10', bolt: 'M13 3L5 13h6l-1 8 8-10h-6z',
+    chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', mail: 'M3 6h18v12H3zM3 7l9 6 9-6', euro: 'M17 6a7 7 0 1 0 0 12M4 10h10M4 14h10', bolt: 'M13 3L5 13h6l-1 8 8-10h-6z',
     docs: 'M8 3h8l4 4v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM16 3v4h4M4 7v12a3 3 0 0 0 3 3h9',
     cloud: 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z', clouddown: 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9zM12 11v6M9.5 14.5L12 17l2.5-2.5',
     upload: 'M12 16V4M7 9l5-5 5 5M5 20h14', move: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM10 13h6M13 10l3 3-3 3',
@@ -394,7 +394,7 @@
     else if (k === 'notebook') notebookDialog();
     else if (k === 'folder') folderDialog(null, targetFolder());
     else if (k === 'cloud') { if (CL && CL.anyEnabled()) cloudImport(); else cloudHub(); }
-    else if (k === 'template') window.WBTemplates.pick().then(async r => { if (r) { const doc = await importBytes(r.bytes, r.name, targetFolder()); openDoc(doc.id); } });
+    else if (k === 'template') window.WBTemplates.pick().then(async r => { if (r) importInvoice(r); });
     else if (k === 'receipts') receiptsFolder();
     else if (k === 'batch') window.WBBatch.open({ pick: true, saveLabel: 'In die Bibliothek', onSave: saveBatch });
   }
@@ -1148,31 +1148,170 @@
     }
     return out;
   }
-  async function ledgerDialog() {
+  /* Rechnung/Angebot aus dem Assistenten in die Bibliothek legen und das Dokument im Rechnungsbuch merken */
+  async function importInvoice(r, open = true) {
+    const doc = await importBytes(r.bytes, r.name, targetFolder());
+    const L = window.WBLedger;
+    if (r.meta && L) { if (r.meta.kind === 'invoice') L.update(r.meta.no, { doc: doc.id }); else if (L.offers) L.offers.update(r.meta.no, { doc: doc.id }); }
+    if (open) openDoc(doc.id);
+    return doc;
+  }
+  /* fällige wiederkehrende Rechnungen beim Start der Bibliothek */
+  async function recurringCheck() {
+    const L = window.WBLedger, TP = window.WBTemplates; if (!L || !L.recurring || !TP || !TP.fromRecurring) return;
+    const due = L.recurring.due(); if (!due.length) return;
+    if (!await confirmDlg(due.length === 1 ? 'Wiederkehrende Rechnung fällig' : `${due.length} wiederkehrende Rechnungen fällig`, due.map(r => `• ${r.title || 'Rechnung'} – ${L.recurring.period(r)} (${L.recurring.STEP_L[r.every]})`).join('\n') + '\n\nJetzt mit neuer Nummer und heutigem Datum erstellen? Sie landen im Rechnungsbuch, versenden kannst du sie dort.', 'Erstellen')) return;
+    busy('Rechnungen werden erstellt …');
+    let n = 0;
+    for (const r of due) { try { const res = await TP.fromRecurring(r); await importInvoice(res, false); n++; } catch (e) { console.error(e); toast('Fehler bei ' + (r.title || 'Rechnung') + ': ' + e.message); } }
+    busy(false); await refresh();
+    if (n) { toast(`${n} ${n === 1 ? 'Rechnung' : 'Rechnungen'} erstellt`); ledgerDialog('inv'); }
+  }
+  /* ---------- Rechnung per E-Mail ----------
+   * Desktop-App mit eingerichtetem Postausgang: direkt per SMTP. Sonst Teilen-Menü (Handy, Mac: Mail mit Anhang)
+   * oder PDF speichern und das Mail-Programm mit Text öffnen. */
+  async function mailInvoice(entry, kind = 'invoice') {
+    const L = window.WBLedger, P = (window.WBTemplates && WBTemplates.profile()) || {};
+    if (!entry.doc || !V.byId.get(entry.doc)) { toast('Die PDF dazu liegt nicht (mehr) in der Bibliothek.'); return; }
+    const d = await ST.loadDoc(entry.doc), bytes = d.sources[0].bytes, fname = `${kind === 'invoice' ? 'Rechnung' : 'Angebot'} ${entry.no}.pdf`.replace(/[\\/:*?"<>|]/g, '-');
+    const cust = entry.cid && L.customers ? L.customers.get(entry.cid) : null;
+    const formal = entry.formal !== false, who = P.company || P.name || '';
+    const greet = formal ? 'Sehr geehrte Damen und Herren,' : `Hallo ${String(entry.customer || '').split(/[\s,]/)[0]},`;
+    const text = kind === 'invoice'
+      ? `${greet}\n\n${formal ? 'anbei erhalten Sie' : 'anbei bekommst du'} die Rechnung ${entry.no} über ${L.fmt.eur(entry.total)}${L.dueOf(entry) ? `, zahlbar bis ${L.fmt.de(L.dueOf(entry))}` : ''}.\n\n${formal ? 'Vielen Dank für Ihren Auftrag!' : 'Danke dir!'}\n\nMit freundlichen Grüßen\n${P.name || who}`
+      : `${greet}\n\n${formal ? 'wie besprochen erhalten Sie' : 'wie besprochen bekommst du'} anbei mein Angebot ${entry.no} über ${L.fmt.eur(entry.total)}.\n\n${formal ? 'Ich freue mich auf Ihre Rückmeldung.' : 'Ich freue mich auf deine Rückmeldung.'}\n\nMit freundlichen Grüßen\n${P.name || who}`;
+    const canShare = navigator.canShare && (() => { try { return navigator.canShare({ files: [new File([bytes], fname, { type: 'application/pdf' })] }); } catch (e) { return false; } })();
+    const smtp = DESK && DESK.mail ? await DESK.mail({ op: 'config' }).catch(() => null) : null;
+    await dialog(`<h2>${kind === 'invoice' ? 'Rechnung' : 'Angebot'} ${esc(entry.no)} senden</h2>
+      <label class="fld"><span>An</span><input class="field" id="mlTo" type="email" value="${esc(entry.email || (cust && cust.email) || '')}" placeholder="kunde@beispiel.de"></label>
+      <label class="fld"><span>Betreff</span><input class="field" id="mlSub" value="${esc(`${kind === 'invoice' ? 'Rechnung' : 'Angebot'} ${entry.no}${who ? ' – ' + who : ''}`)}"></label>
+      <label class="fld"><span>Text</span><textarea class="field area" id="mlText" rows="9" style="min-height:190px">${esc(text)}</textarea></label>
+      <p class="note">Anhang: ${esc(fname)} (${fmtSize(bytes.length)})${entry.einvoice ? ' · E-Rechnung mit eingebetteten Daten' : ''}</p>
+      ${DESK && DESK.mail ? `<p class="note">${smtp && smtp.host ? `Postausgang: ${esc(smtp.user || smtp.from || smtp.host)} · <a href="#" data-m="smtp">ändern</a>` : `Direkt aus der App senden: <a href="#" data-m="smtp">Postausgang (SMTP) einrichten</a>`}</p>` : ''}
+      <div class="acts"><button class="btn" data-m="x">Abbrechen</button><button class="btn" data-m="mailto">Im Mail-Programm</button>${canShare ? '<button class="btn" data-m="share">Teilen …</button>' : ''}${smtp && smtp.host ? '<button class="btn primary" data-m="smtpsend">Senden</button>' : ''}</div>`, {
+      wide: true,
+      onOpen: (dl, close) => {
+        const v = id => dl.querySelector(id).value.trim();
+        const sent = how => { if (kind === 'invoice') L.update(entry.no, { sent: Date.now(), sentHow: how, email: v('#mlTo') || entry.email }); else L.offers.update(entry.no, { sent: Date.now(), email: v('#mlTo') }); if (entry.cid && v('#mlTo') && L.customers) { const c = L.customers.get(entry.cid); if (c && !c.email) L.customers.save({ ...c, email: v('#mlTo') }); } };
+        dl.addEventListener('click', async e => {
+          const b = e.target.closest('[data-m]'); if (!b) return; e.preventDefault();
+          const k = b.dataset.m;
+          if (k === 'x') close();
+          else if (k === 'smtp') { close(); await smtpDialog(); mailInvoice(entry, kind); }
+          else if (k === 'share') { try { await navigator.share({ files: [new File([bytes], fname, { type: 'application/pdf' })], title: v('#mlSub'), text: v('#mlText') }); sent('share'); close(); } catch (er) { if (er.name !== 'AbortError') toast('Teilen nicht möglich'); } }
+          else if (k === 'mailto') {
+            dl20(bytes, fname, 'application/pdf');
+            location.href = `mailto:${encodeURIComponent(v('#mlTo'))}?subject=${encodeURIComponent(v('#mlSub'))}&body=${encodeURIComponent(v('#mlText'))}`;
+            toast('PDF gespeichert – bitte in der Mail anhängen'); sent('mailto'); close();
+          } else if (k === 'smtpsend') {
+            if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#mlTo'))) { toast('Bitte eine gültige E-Mail-Adresse eintragen'); return; }
+            b.disabled = true; b.textContent = 'Wird gesendet …';
+            try { await DESK.mail({ op: 'send', to: v('#mlTo'), subject: v('#mlSub'), text: v('#mlText'), attachments: [{ filename: fname, bytes, type: 'application/pdf' }] }); sent('smtp'); toast('Gesendet an ' + v('#mlTo')); close(); }
+            catch (er) { b.disabled = false; b.textContent = 'Erneut senden'; toast('Senden fehlgeschlagen: ' + (er.message || er)); }
+          }
+        });
+      },
+    });
+  }
+  async function smtpDialog() {
+    const c = (await DESK.mail({ op: 'config' }).catch(() => null)) || {};
+    await dialog(`<h2>Postausgang (SMTP)</h2><p class="lead">Die Zugangsdaten liegen verschlüsselt auf diesem Rechner (Schlüsselbund bzw. Windows-Anmeldedaten). Bei Gmail, GMX, WEB.DE oder Outlook ein App-Passwort verwenden.</p>
+      <form><div class="frow"><label class="fld"><span>Server</span><input class="field" name="host" value="${esc(c.host || '')}" placeholder="smtp.gmx.net" required></label><label class="fld" style="max-width:110px"><span>Port</span><input class="field" name="port" value="${esc(String(c.port || 587))}" inputmode="numeric"></label></div>
+      <div class="frow"><label class="fld"><span>Benutzer</span><input class="field" name="user" value="${esc(c.user || '')}" autocomplete="username"></label><label class="fld"><span>Passwort</span><input class="field" name="pass" type="password" placeholder="${c.hasPass ? '(gespeichert)' : ''}" autocomplete="new-password"></label></div>
+      <label class="fld"><span>Absender</span><input class="field" name="from" value="${esc(c.from || '')}" placeholder="Max Muster <max@beispiel.de>"></label>
+      <label class="chkrow"><input type="checkbox" name="bcc" ${c.bcc !== false ? 'checked' : ''}> Kopie an mich (BCC)</label>
+      <div class="acts">${c.host ? '<button type="button" class="btn ghost" data-s="del">Entfernen</button>' : ''}<button type="button" class="btn" data-s="test">Testen</button><button class="btn primary">Speichern</button></div></form>`, {
+      wide: true,
+      onOpen: (d, close) => {
+        const val = () => { const f = new FormData(d.querySelector('form')); return { host: String(f.get('host')).trim(), port: +f.get('port') || 587, user: String(f.get('user')).trim(), pass: String(f.get('pass')), from: String(f.get('from')).trim(), bcc: !!f.get('bcc') }; };
+        d.querySelector('form').onsubmit = async e => { e.preventDefault(); try { await DESK.mail({ op: 'save', ...val() }); toast('Postausgang gespeichert'); close(); } catch (er) { toast(er.message || String(er)); } };
+        d.addEventListener('click', async e => {
+          const b = e.target.closest('[data-s]'); if (!b) return;
+          if (b.dataset.s === 'del') { await DESK.mail({ op: 'save', host: '' }); toast('Postausgang entfernt'); close(); }
+          else { b.disabled = true; b.textContent = 'Prüfe …'; try { await DESK.mail({ op: 'test', ...val() }); toast('Verbindung klappt ✓'); } catch (er) { toast('Fehler: ' + (er.message || er)); } b.disabled = false; b.textContent = 'Testen'; }
+        });
+      },
+    });
+  }
+  async function ledgerDialog(tab = 'inv') {
     const L = window.WBLedger; if (!L) return;
-    const F = L.fmt; let year = new Date().getFullYear();
-    await dialog(`<h2>Rechnungen</h2><div id="ldBody"></div><div class="acts"><button class="btn" data-x="euer">EÜR exportieren …</button><button class="btn primary" data-x="0">Fertig</button></div>`, {
+    const F = L.fmt, TP = window.WBTemplates; let year = new Date().getFullYear();
+    const tabs = [['inv', 'Rechnungen'], ...(L.offers ? [['off', 'Angebote'], ['cust', 'Kunden'], ['rec', 'Wiederkehrend'], ['tax', 'Steuer']] : [])];
+    await dialog(`<h2>Rechnungen</h2>
+      <div class="stabs2" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-t="${k}" aria-selected="${k === tab}">${l}</button>`).join('')}</div>
+      <div id="ldBody"></div><div class="acts">${TP ? '<button class="btn" data-x="newoff">+ Angebot</button><button class="btn" data-x="newinv">+ Rechnung</button>' : ''}<button class="btn primary" data-x="0">Fertig</button></div>`, {
       wide: true,
       onOpen: (d, close) => {
         d.classList.add('xwide');
         const body = d.querySelector('#ldBody');
+        const sum = a => a.reduce((s, i) => s + (+i.total || 0), 0);
         const render = () => {
-          const list = L.list(), open = list.filter(i => L.status(i) !== 'paid'), over = list.filter(i => L.status(i) === 'overdue');
-          const sum = a => a.reduce((s, i) => s + (+i.total || 0), 0);
-          body.innerHTML = list.length ? `<div class="ldtiles"><div><b>${F.eur(sum(open))}</b><small>${open.length} offen</small></div><div class="${over.length ? 'warn' : ''}"><b>${F.eur(sum(over))}</b><small>${over.length} überfällig</small></div><div><b>${F.eur(sum(list.filter(i => i.paid && new Date(i.paid).getFullYear() === year)))}</b><small>bezahlt ${year}</small></div></div>
+          $$('[data-t]', d).forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === tab)));
+          if (tab === 'inv') {
+            const list = L.list(), open = list.filter(i => L.status(i) !== 'paid'), over = list.filter(i => L.status(i) === 'overdue');
+            body.innerHTML = list.length ? `<div class="ldtiles"><div><b>${F.eur(sum(open))}</b><small>${open.length} offen</small></div><div class="${over.length ? 'warn' : ''}"><b>${F.eur(sum(over))}</b><small>${over.length} überfällig</small></div><div><b>${F.eur(sum(list.filter(i => i.paid && new Date(i.paid).getFullYear() === year)))}</b><small>bezahlt ${year}</small></div></div>
             <div class="ldtab"><table><thead><tr><th>Nr.</th><th>Datum</th><th>Kunde</th><th class="r">Betrag</th><th>Fällig</th><th>Status</th><th></th></tr></thead><tbody>${list.map(i => { const st = L.status(i), lv = (i.reminders || []).length; return `<tr class="${st}"><td><b>${esc(i.no)}</b>${i.einvoice ? ' <small class="tag">E</small>' : ''}</td><td>${esc(i.date || '')}</td><td>${esc(i.customer || '')}</td><td class="r">${F.eur(i.total)}</td><td>${F.de(L.dueOf(i))}</td>
-              <td>${st === 'paid' ? `<span class="st ok">bezahlt ${F.de(i.paid)}</span>` : st === 'overdue' ? `<span class="st bad">überfällig${lv ? ` · ${lv}× erinnert` : ''}</span>` : '<span class="st">offen</span>'}</td>
-              <td class="ldact">${st === 'paid' ? `<button class="btn sm" data-ld="unpaid" data-no="${esc(i.no)}">Offen</button>` : `<button class="btn sm" data-ld="paid" data-no="${esc(i.no)}">Bezahlt</button>${st === 'overdue' ? `<button class="btn sm" data-ld="remind" data-no="${esc(i.no)}">${['Erinnerung', '1. Mahnung', '2. Mahnung'][Math.min(lv, 2)]}</button>` : ''}`}<button class="ibtn sm" data-ld="del" data-no="${esc(i.no)}" title="Aus der Liste entfernen">${ico('trash')}</button></td></tr>`; }).join('')}</tbody></table></div>
-            <p class="note">Rechnungen aus dem Assistenten (Neu › Aus Vorlage › Rechnung) landen automatisch hier. Gespeichert auf diesem Gerät.</p>`
-            : '<p class="note">Noch keine Rechnungen. Erstelle eine über Neu › Aus Vorlage › Rechnung; sie erscheint dann hier mit Fälligkeit und Status.</p>';
+              <td>${st === 'paid' ? `<span class="st ok">bezahlt ${F.de(i.paid)}</span>` : st === 'overdue' ? `<span class="st bad">überfällig${lv ? ` · ${lv}× erinnert` : ''}</span>` : `<span class="st">${i.sent ? 'gesendet ' + F.de(i.sent) : 'offen'}</span>`}</td>
+              <td class="ldact">${i.doc ? `<button class="btn sm" data-ld="mail" data-no="${esc(i.no)}" title="Per E-Mail senden">${ico('mail')}Senden</button>` : ''}${st === 'paid' ? `<button class="btn sm" data-ld="unpaid" data-no="${esc(i.no)}">Offen</button>` : `<button class="btn sm" data-ld="paid" data-no="${esc(i.no)}">Bezahlt</button>${st === 'overdue' ? `<button class="btn sm" data-ld="remind" data-no="${esc(i.no)}">${['Erinnerung', '1. Mahnung', '2. Mahnung'][Math.min(lv, 2)]}</button>` : ''}`}${i.data && TP ? `<button class="btn sm ghost" data-ld="again" data-no="${esc(i.no)}" title="Als Vorlage für eine neue Rechnung">Kopie</button>` : ''}<button class="ibtn sm" data-ld="del" data-no="${esc(i.no)}" title="Aus der Liste entfernen">${ico('trash')}</button></td></tr>`; }).join('')}</tbody></table></div>
+            <p class="note">Rechnungen aus dem Assistenten landen automatisch hier. Gespeichert auf diesem Gerät.</p>`
+              : '<p class="note">Noch keine Rechnungen. Erstelle eine mit „+ Rechnung“; sie erscheint dann hier mit Fälligkeit und Status.</p>';
+          } else if (tab === 'off') {
+            const list = L.offers.list();
+            body.innerHTML = list.length ? `<div class="ldtab"><table><thead><tr><th>Nr.</th><th>Datum</th><th>Kunde</th><th class="r">Betrag</th><th>Status</th><th></th></tr></thead><tbody>${list.map(o => `<tr class="${o.state === 'declined' ? 'paid' : ''}"><td><b>${esc(o.no)}</b></td><td>${esc(o.date || '')}</td><td>${esc(o.customer || '')}</td><td class="r">${F.eur(o.total)}</td>
+              <td>${o.state === 'accepted' ? `<span class="st ok">angenommen${o.invoice ? ' → ' + esc(o.invoice) : ''}</span>` : o.state === 'declined' ? '<span class="st">abgelehnt</span>' : `<span class="st">${o.sent ? 'gesendet ' + F.de(o.sent) : 'offen'}</span>`}</td>
+              <td class="ldact">${o.doc ? `<button class="btn sm" data-of="mail" data-no="${esc(o.no)}">${ico('mail')}Senden</button>` : ''}${o.state !== 'accepted' && TP ? `<button class="btn sm primary" data-of="convert" data-no="${esc(o.no)}">In Rechnung umwandeln</button>` : ''}${o.state === 'open' ? `<button class="btn sm ghost" data-of="decline" data-no="${esc(o.no)}">Abgelehnt</button>` : ''}<button class="ibtn sm" data-of="del" data-no="${esc(o.no)}" title="Entfernen">${ico('trash')}</button></td></tr>`).join('')}</tbody></table></div>
+            <p class="note">„In Rechnung umwandeln“ übernimmt Kunde und Positionen; du kannst vor dem Erstellen noch alles ändern.</p>`
+              : '<p class="note">Noch keine Angebote. Erstelle eins mit „+ Angebot“ – angenommene Angebote werden mit einem Klick zur Rechnung.</p>';
+          } else if (tab === 'cust') {
+            const list = L.customers.list();
+            body.innerHTML = `${list.length ? `<div class="ldtab"><table><thead><tr><th>Kunde</th><th>E-Mail</th><th class="r">Rechnungen</th><th class="r">Umsatz</th><th class="r">Offen</th><th></th></tr></thead><tbody>${list.map(c => { const s = L.customers.stats(c.id) || {}; return `<tr><td><b>${esc(c.name)}</b><br><small class="note">${esc((c.address || '').split('\n').slice(1).join(', '))}</small></td><td>${esc(c.email || '')}</td><td class="r">${s.n || 0}</td><td class="r">${F.eur(s.total)}</td><td class="r">${s.open ? F.eur(s.open) : ''}</td>
+              <td class="ldact">${TP ? `<button class="btn sm" data-cu="inv" data-id="${c.id}">Rechnung</button>` : ''}<button class="btn sm ghost" data-cu="edit" data-id="${c.id}">Bearbeiten</button><button class="ibtn sm" data-cu="del" data-id="${c.id}" title="Entfernen">${ico('trash')}</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="note">Noch keine Kunden. Kunden werden beim Erstellen von Rechnungen und Angeboten automatisch gespeichert, oder du legst sie hier an.</p>'}
+              <div class="unibar" style="margin-top:10px"><button class="btn" data-cu="new">+ Kunde</button>${list.length ? '<button class="btn ghost" data-cu="csv">Als CSV</button>' : ''}</div>`;
+          } else if (tab === 'rec') {
+            const list = L.recurring.list();
+            body.innerHTML = list.length ? `<div class="ldtab"><table><thead><tr><th>Kunde</th><th>Rhythmus</th><th class="r">Betrag</th><th>Nächste</th><th>Erstellt</th><th></th></tr></thead><tbody>${list.map(r => { const tot = (r.data.items || []).reduce((s, it) => s + num(it.qty) * num(it.price), 0); return `<tr class="${r.on ? '' : 'paid'}"><td><b>${esc(r.title || '')}</b></td><td>${esc(L.recurring.STEP_L[r.every] || '')}</td><td class="r">${F.eur(tot)} <small class="note">netto</small></td><td>${F.de(r.next)}${r.next <= Date.now() && r.on ? ' <span class="st bad">fällig</span>' : ''}</td><td>${(r.count || 0) + 1}×</td>
+              <td class="ldact">${r.next <= Date.now() && r.on ? `<button class="btn sm primary" data-rc="now" data-id="${r.id}">Jetzt erstellen</button>` : ''}<button class="btn sm ghost" data-rc="toggle" data-id="${r.id}">${r.on ? 'Pausieren' : 'Fortsetzen'}</button><button class="ibtn sm" data-rc="del" data-id="${r.id}" title="Beenden">${ico('trash')}</button></td></tr>`; }).join('')}</tbody></table></div>
+              <p class="note">Fällige Rechnungen werden beim Öffnen der Bibliothek vorgeschlagen und mit neuer Nummer, heutigem Datum und Leistungszeitraum erstellt.</p>`
+              : '<p class="note">Keine wiederkehrenden Rechnungen. Beim Erstellen einer Rechnung „Wiederholen: monatlich“ (oder vierteljährlich, jährlich) wählen – etwa für Wartungsverträge, Unterricht oder Miete.</p>';
+          } else if (tab === 'tax') {
+            body.innerHTML = `<div class="unibar"><label class="fld" style="margin:0"><span>Jahr</span><select class="field" id="txYear">${[0, 1, 2, 3].map(k => new Date().getFullYear() - k).map(y => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select></label></div><div id="txOut"><p class="note">Belege werden gesammelt …</p></div>`;
+            d.querySelector('#txYear').onchange = e => { year = +e.target.value; render(); };
+            (async () => {
+              const exp = await allReceipts(), klein = !!(TP && TP.profile().kleinunternehmer);
+              const a = L.anlage(year, exp, { klein, vat: TP ? +String(TP.profile().vat || 19).replace(',', '.') || 19 : 19 }), out = d.querySelector('#txOut'); if (!out) return;
+              d._anlage = a; d._exp = exp;
+              out.innerHTML = `<div class="ldtiles"><div><b>${F.eur(a.income)}</b><small>Betriebseinnahmen (${a.nInc} Rechnungen)</small></div><div><b>${F.eur(a.expense)}</b><small>Betriebsausgaben (${a.nExp} Belege)</small></div><div><b>${F.eur(a.profit)}</b><small>${a.profit >= 0 ? 'Gewinn' : 'Verlust'} ${year}</small></div></div>
+                <div class="ldtab"><table><thead><tr><th>Kennzahl</th><th>Bezeichnung (Anlage EÜR)</th><th class="r">Betrag</th></tr></thead><tbody>${a.rows.map(r => `<tr${r.total ? ' class="tot"' : ''}><td>${r.kz}</td><td style="white-space:normal">${esc(r.label)}${r.info ? ' <small class="note">(nur Angabe, nicht in der Summe)</small>' : ''}</td><td class="r">${F.eur(r.amount)}</td></tr>`).join('')}</tbody></table></div>
+                ${a.notes.length ? `<ul class="note txnotes">${a.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+                <p class="note"><b>Ausfüllhilfe, keine Steuerberatung.</b> ${klein ? 'Als Kleinunternehmer (§ 19 UStG) zählen Bruttobeträge.' : 'Netto und Umsatzsteuer getrennt; Vorsteuer aus den Belegen.'} Es zählen bezahlte Rechnungen und erfasste Belege (Zufluss-/Abflussprinzip). Abschreibungen, Privatanteile, Kfz und Arbeitszimmer fehlen. Kennzahlen nach dem Formular 2025 – vor der Abgabe in ELSTER prüfen.</p>
+                <div class="unibar"><button class="btn" data-tx="pdf">Als PDF</button><button class="btn ghost" data-tx="csv">Buchungsliste (CSV)</button></div>`;
+            })();
+          }
         };
+        const num = v => { const n = parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+        const custDialog = async (c = {}) => {
+          const r = await dialog(`<h2>${c.id ? 'Kunde bearbeiten' : 'Neuer Kunde'}</h2><form>
+            <label class="fld"><span>Name und Anschrift</span><textarea class="field area" name="address" rows="4" required placeholder="Firma GmbH&#10;z. Hd. Frau Muster&#10;Straße 1&#10;12345 Stadt">${esc(c.address || c.name || '')}</textarea></label>
+            <div class="frow"><label class="fld"><span>E-Mail für Rechnungen</span><input class="field" name="email" type="email" value="${esc(c.email || '')}"></label><label class="fld"><span>Anrede</span><select class="field" name="formal"><option value="1">Sie</option><option value="0" ${c.formal === false ? 'selected' : ''}>du</option></select></label></div>
+            <div class="frow"><label class="fld"><span>USt-IdNr.</span><input class="field" name="vatId" value="${esc(c.vatId || '')}"></label><label class="fld"><span>Leitweg-ID (Behörden)</span><input class="field" name="leitweg" value="${esc(c.leitweg || '')}"></label></div>
+            <label class="fld"><span>Notiz</span><input class="field" name="note" value="${esc(c.note || '')}"></label>
+            <div class="acts"><button type="button" class="btn" data-x="0">Abbrechen</button><button class="btn primary">Speichern</button></div></form>`, {
+            wide: true,
+            onOpen: (dd, cl) => { dd.querySelector('[data-x]').onclick = () => cl(null); dd.querySelector('form').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); cl({ address: String(f.get('address')).trim(), email: String(f.get('email')).trim(), formal: f.get('formal') === '1', vatId: String(f.get('vatId')).trim(), leitweg: String(f.get('leitweg')).trim(), note: String(f.get('note')).trim() }); }; },
+          });
+          if (r && r.address) L.customers.save({ ...c, ...r });
+        };
+        const newDoc = async (kind, pre) => { close(); const r = await TP.assistant(kind, pre || {}); if (r) { await importInvoice(r, false); toast(`${kind === 'invoice' ? 'Rechnung' : 'Angebot'} ${r.meta ? r.meta.no : ''} erstellt`); } ledgerDialog(kind === 'invoice' ? 'inv' : 'off'); };
         render();
         d.addEventListener('click', async e => {
+          const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; render(); return; }
           const b = e.target.closest('[data-ld]');
           if (b) {
             const no = b.dataset.no, inv = L.list().find(x => x.no === no); if (!inv) return;
             if (b.dataset.ld === 'paid') { const v = await promptDlg('Zahlungseingang', 'Bezahlt am', new Date().toLocaleDateString('de-DE'), 'Als bezahlt markieren'); if (!v) return; const p = F.pDate(v) || new Date(); L.update(no, { paid: +p }); }
             else if (b.dataset.ld === 'unpaid') L.update(no, { paid: null });
+            else if (b.dataset.ld === 'mail') { mailInvoice(inv, 'invoice'); return; }
+            else if (b.dataset.ld === 'again') { newDoc('invoice', { ...inv.data }); return; }
             else if (b.dataset.ld === 'del') { if (await confirmDlg('Aus der Liste entfernen?', `Rechnung ${no} wird nur aus dem Rechnungsbuch entfernt, das PDF bleibt.`, 'Entfernen', true)) L.remove(no); }
             else if (b.dataset.ld === 'remind') {
               const level = Math.min(3, (inv.reminders || []).length + 1);
@@ -1185,17 +1324,45 @@
             }
             render(); return;
           }
+          const o = e.target.closest('[data-of]');
+          if (o) {
+            const of = L.offers.list().find(x => x.no === o.dataset.no); if (!of) return;
+            if (o.dataset.of === 'mail') { mailInvoice(of, 'offer'); return; }
+            if (o.dataset.of === 'convert') { newDoc('invoice', { ...(of.data || { to: of.to }), fromOffer: of.no, service: '' }); return; }
+            if (o.dataset.of === 'decline') L.offers.update(of.no, { state: 'declined' });
+            if (o.dataset.of === 'del' && await confirmDlg('Angebot entfernen?', `${of.no} wird nur aus der Liste entfernt, das PDF bleibt.`, 'Entfernen', true)) L.offers.remove(of.no);
+            render(); return;
+          }
+          const cu = e.target.closest('[data-cu]');
+          if (cu) {
+            const c = cu.dataset.id ? L.customers.get(cu.dataset.id) : null;
+            if (cu.dataset.cu === 'new') await custDialog();
+            else if (cu.dataset.cu === 'edit' && c) await custDialog(c);
+            else if (cu.dataset.cu === 'del' && c && await confirmDlg('Kunden entfernen?', `„${c.name}“ wird aus dem Adressbuch entfernt. Rechnungen bleiben.`, 'Entfernen', true)) L.customers.remove(c.id);
+            else if (cu.dataset.cu === 'inv' && c) { newDoc('invoice', { cid: c.id, to: c.address, buyerEmail: c.email, buyerVatId: c.vatId, leitweg: c.leitweg, formal: c.formal }); return; }
+            else if (cu.dataset.cu === 'csv') { const q = s => (/[;"\n]/.test(String(s)) ? `"${String(s).replace(/"/g, '""')}"` : s); dl20(new TextEncoder().encode('﻿' + [['Name', 'Anschrift', 'E-Mail', 'USt-IdNr.', 'Leitweg-ID', 'Notiz'], ...L.customers.list().map(c => [c.name, (c.address || '').split('\n').slice(1).join(', '), c.email, c.vatId, c.leitweg, c.note])].map(r => r.map(q).join(';')).join('\r\n')), 'Kunden.csv', 'text/csv'); }
+            render(); return;
+          }
+          const rc = e.target.closest('[data-rc]');
+          if (rc) {
+            const r = L.recurring.list().find(x => x.id === rc.dataset.id); if (!r) return;
+            if (rc.dataset.rc === 'toggle') L.recurring.save({ ...r, on: !r.on });
+            else if (rc.dataset.rc === 'del' && await confirmDlg('Wiederkehrende Rechnung beenden?', 'Es werden keine weiteren Rechnungen erstellt. Bisherige bleiben.', 'Beenden', true)) L.recurring.remove(r.id);
+            else if (rc.dataset.rc === 'now') { busy('Rechnung wird erstellt …'); try { const res = await TP.fromRecurring(r); await importInvoice(res, false); toast(`Rechnung ${res.meta.no} erstellt`); } catch (er) { toast(er.message || String(er)); } busy(false); tab = 'inv'; }
+            render(); return;
+          }
+          const tx = e.target.closest('[data-tx]');
+          if (tx && d._anlage) {
+            if (tx.dataset.tx === 'pdf') { const bytes = await L.anlagePdf(d._anlage); const doc = await importBytes(bytes, `Ausfüllhilfe Anlage EÜR ${year}`, targetFolder()); close(); openDoc(doc.id); }
+            else { const r = L.euer(year, d._exp); dl20(new TextEncoder().encode(r.csv), `EÜR ${year}.csv`, 'text/csv'); }
+            return;
+          }
           const x = e.target.closest('[data-x]'); if (!x) return;
           if (x.dataset.x === '0') close();
-          if (x.dataset.x === 'euer') {
-            const y = await promptDlg('Einnahmen-Überschuss-Rechnung', 'Jahr', String(year), 'CSV erstellen'); if (!y) return;
-            year = +y || year; busy('Belege werden gesammelt …');
-            const r = L.euer(year, await allReceipts()); busy(false);
-            dl20(new TextEncoder().encode(r.csv), `EÜR ${year}.csv`, 'text/csv');
-            toast(`EÜR ${year}: Einnahmen ${F.eur(r.income)}, Ausgaben ${F.eur(r.expense)}, Gewinn ${F.eur(r.profit)}`);
-          }
+          else if (x.dataset.x === 'newinv') newDoc('invoice');
+          else if (x.dataset.x === 'newoff') newDoc('offer');
         });
-        L.onChange(render);
+        L.onChange(() => { if (tab !== 'tax') render(); });
       },
     });
   }
@@ -1965,7 +2132,8 @@
     const p = new URLSearchParams(location.search);
     if (p.get('import') === '1') newAction('import');
     if (p.get('new') === 'notebook') newAction('notebook');
-    if (p.get('view') === 'ledger') setTimeout(ledgerDialog, 300);
+    if (p.get('view') === 'ledger') setTimeout(() => ledgerDialog(), 300);
+    else setTimeout(recurringCheck, 1800);
     if (p.get('view') === 'uni') setTimeout(() => uniDialog(), 300);
     if (p.get('view') === 'ask') setTimeout(() => askLibrary(p.get('q') || ''), 300);
     if (p.get('new') || p.get('import') || p.get('view')) history.replaceState(null, '', 'library.html');
