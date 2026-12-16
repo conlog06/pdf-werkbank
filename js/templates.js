@@ -334,6 +334,7 @@
   /* Assistent für Rechnung und Angebot */
   /* Rechnung/Angebot erzeugen (auch ohne Dialog, für wiederkehrende Rechnungen und „Angebot → Rechnung“) */
   async function create(kind, data, { eOn = false } = {}) {
+    if (global.WBLazy) await global.WBLazy.ready; // E-Rechnung/PDF-A werden später geladen
     const inv = kind === 'invoice', p = data.profile;
     const r = await invoicePdf(kind, data);
     if (inv && eOn && global.WBEInvoice && global.WBPdfA) {
@@ -351,7 +352,8 @@
   }
   /* Nächste Nummer ziehen und gleich vergeben (ohne Dialog) */
   function takeNo(kind) { const N = nextNo(kind); N.commit(); return N.no; }
-  function assistant(kind, pre = {}) {
+  async function assistant(kind, pre = {}) {
+    if (global.WBLazy) await global.WBLazy.ready;
     return new Promise(resolve => {
       const P = profile(), N = nextNo(kind), inv = kind === 'invoice';
       const L = global.WBLedger, CU = L && L.customers ? L.customers.list() : [];

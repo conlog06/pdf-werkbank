@@ -7211,6 +7211,7 @@ async function formulaTool() {
 /* ---------- 6. E-Rechnung ansehen ---------- */
 const EINV_NOTED = new Set();
 async function einvoiceCheck() {
+  if (window.WBLazy) await WBLazy.ready;
   if (!window.WBEInvoice || !S.pages.length) return;
   const src = S.sources.get(S.pages[0].src); if (!src || !src.pdf || EINV_NOTED.has(src.id)) return;
   EINV_NOTED.add(src.id);
@@ -8002,6 +8003,13 @@ function bindUI() {
   if (!window.WBAnki) hideAct('cardsx');
   if (!window.WBLedger || !LIB) hideAct('ledger');
   if (!LIB) hideAct('savever');
+  // 2.2: später geladene Module – Menüpunkte freischalten, sobald sie da sind
+  addEventListener('wb-lazy', () => {
+    const show = (k, ok) => { const m = $(`#menu [data-act="${k}"]`); if (m && ok) m.hidden = false; };
+    show('compare', !!window.WBCompare); ['convert', 'autotoc'].forEach(k => show(k, !!window.WBConvert)); show('cite', !!window.WBCite);
+    show('einvoice', !!window.WBEInvoice); show('mailmerge', !!(window.WBConvert && window.WBTools)); show('receipts', !!window.WBScan);
+    show('batch', !!window.WBBatch); show('pdfa', !!window.WBPdfA); show('asklib', !!(window.WBLibChat && LIB && window.WBSearch)); show('cardsx', !!window.WBAnki);
+  });
   if (!S.renderMode && !new URLSearchParams(location.search).get('share')) setTimeout(() => startTour(false), 1800);
   statsBind();
   viewer.addEventListener('pointermove', e => {

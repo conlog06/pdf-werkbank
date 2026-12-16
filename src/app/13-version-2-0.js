@@ -476,6 +476,13 @@ function bindUI() {
   if (!window.WBAnki) hideAct('cardsx');
   if (!window.WBLedger || !LIB) hideAct('ledger');
   if (!LIB) hideAct('savever');
+  // 2.2: später geladene Module – Menüpunkte freischalten, sobald sie da sind
+  addEventListener('wb-lazy', () => {
+    const show = (k, ok) => { const m = $(`#menu [data-act="${k}"]`); if (m && ok) m.hidden = false; };
+    show('compare', !!window.WBCompare); ['convert', 'autotoc'].forEach(k => show(k, !!window.WBConvert)); show('cite', !!window.WBCite);
+    show('einvoice', !!window.WBEInvoice); show('mailmerge', !!(window.WBConvert && window.WBTools)); show('receipts', !!window.WBScan);
+    show('batch', !!window.WBBatch); show('pdfa', !!window.WBPdfA); show('asklib', !!(window.WBLibChat && LIB && window.WBSearch)); show('cardsx', !!window.WBAnki);
+  });
   if (!S.renderMode && !new URLSearchParams(location.search).get('share')) setTimeout(() => startTour(false), 1800);
   statsBind();
   viewer.addEventListener('pointermove', e => {

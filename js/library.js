@@ -2050,6 +2050,7 @@
   /* ---------- Bedienung ---------- */
   let refreshT = 0;
   async function refresh() { await load(); render(); }
+  window.addEventListener('wb-lazy', () => { try { render(); } catch (e) { /* noch nicht geladen */ } });
   const refreshSoon = () => { clearTimeout(refreshT); refreshT = setTimeout(refresh, 120); };
 
   function bind() {

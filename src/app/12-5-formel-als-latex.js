@@ -93,6 +93,7 @@ async function formulaTool() {
 /* ---------- 6. E-Rechnung ansehen ---------- */
 const EINV_NOTED = new Set();
 async function einvoiceCheck() {
+  if (window.WBLazy) await WBLazy.ready;
   if (!window.WBEInvoice || !S.pages.length) return;
   const src = S.sources.get(S.pages[0].src); if (!src || !src.pdf || EINV_NOTED.has(src.id)) return;
   EINV_NOTED.add(src.id);
