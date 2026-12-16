@@ -49,7 +49,7 @@
     more: 'M5 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2zM12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2zM19 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2z',
     chev: 'M9 6l6 6-6 6', check: 'M5 12.5l4.5 4.5L19 7', close: 'M6 6l12 12M18 6L6 18',
     trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
-    chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', mail: 'M3 6h18v12H3zM3 7l9 6 9-6', euro: 'M17 6a7 7 0 1 0 0 12M4 10h10M4 14h10', bolt: 'M13 3L5 13h6l-1 8 8-10h-6z',
+    chat: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', mail: 'M3 6h18v12H3zM3 7l9 6 9-6', clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2', euro: 'M17 6a7 7 0 1 0 0 12M4 10h10M4 14h10', bolt: 'M13 3L5 13h6l-1 8 8-10h-6z',
     docs: 'M8 3h8l4 4v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM16 3v4h4M4 7v12a3 3 0 0 0 3 3h9',
     cloud: 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z', clouddown: 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9zM12 11v6M9.5 14.5L12 17l2.5-2.5',
     upload: 'M12 16V4M7 9l5-5 5 5M5 20h14', move: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM10 13h6M13 10l3 3-3 3',
@@ -176,9 +176,9 @@
     $('#lib').classList.toggle('selecting', V.selecting);
     c.classList.toggle('selecting', V.selecting);
     for (const id of [...V.sel]) if (!items.some(i => i.id === id)) V.sel.delete(id);
-    if (!items.length && !V.q) { c.innerHTML = uniStrip() + emptyState(); bindEmpty(); if (UNI) bindUniStrip(c); renderSelbar(); return; }
+    if (!items.length && !V.q) { c.innerHTML = timeStrip() + uniStrip() + emptyState(); bindEmpty(); if (UNI) bindUniStrip(c); renderSelbar(); return; }
     const sortSel = `<select id="sortSel" aria-label="Sortieren">${[['updated', 'Zuletzt geändert'], ['name', 'Name'], ['created', 'Erstellt']].map(([k, l]) => `<option value="${k}"${V.sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
-    let html = conflictNotice() + uniStrip() + continueStrip();
+    let html = conflictNotice() + timeStrip() + uniStrip() + continueStrip();
     if (V.view.kind === 'trash') html += `<div class="sec-h"><span>Elemente im Papierkorb</span><span class="grow"></span><button class="btn ghost" id="emptyTrash" style="height:30px;text-transform:none;letter-spacing:0">${ico('trash')}Papierkorb leeren</button></div>`;
     if (V.layout === 'list') {
       html += `<div class="list"><div class="lhead"><span></span><span>Name</span><span>Geändert</span><span>Ort</span><span>Größe</span><span></span></div>${fs.concat(ds).map(rowHTML).join('')}</div>`;
@@ -1236,7 +1236,7 @@
   async function ledgerDialog(tab = 'inv') {
     const L = window.WBLedger; if (!L) return;
     const F = L.fmt, TP = window.WBTemplates; let year = new Date().getFullYear();
-    const tabs = [['inv', 'Rechnungen'], ...(L.offers ? [['off', 'Angebote'], ['cust', 'Kunden'], ['rec', 'Wiederkehrend'], ['tax', 'Steuer']] : [])];
+    const tabs = [['inv', 'Rechnungen'], ...(L.offers ? [['off', 'Angebote'], ['cust', 'Kunden'], ['rec', 'Wiederkehrend'], ...(L.times ? [['time', 'Zeiten']] : []), ['tax', 'Steuer']] : [])];
     await dialog(`<h2>Rechnungen</h2>
       <div class="stabs2" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-t="${k}" aria-selected="${k === tab}">${l}</button>`).join('')}</div>
       <div id="ldBody"></div><div class="acts">${TP ? '<button class="btn" data-x="newoff">+ Angebot</button><button class="btn" data-x="newinv">+ Rechnung</button>' : ''}<button class="btn primary" data-x="0">Fertig</button></div>`, {
@@ -1253,6 +1253,7 @@
             <div class="ldtab"><table><thead><tr><th>Nr.</th><th>Datum</th><th>Kunde</th><th class="r">Betrag</th><th>Fällig</th><th>Status</th><th></th></tr></thead><tbody>${list.map(i => { const st = L.status(i), lv = (i.reminders || []).length; return `<tr class="${st}"><td><b>${esc(i.no)}</b>${i.einvoice ? ' <small class="tag">E</small>' : ''}</td><td>${esc(i.date || '')}</td><td>${esc(i.customer || '')}</td><td class="r">${F.eur(i.total)}</td><td>${F.de(L.dueOf(i))}</td>
               <td>${st === 'paid' ? `<span class="st ok">bezahlt ${F.de(i.paid)}</span>` : st === 'overdue' ? `<span class="st bad">überfällig${lv ? ` · ${lv}× erinnert` : ''}</span>` : `<span class="st">${i.sent ? 'gesendet ' + F.de(i.sent) : 'offen'}</span>`}</td>
               <td class="ldact">${i.doc ? `<button class="btn sm" data-ld="mail" data-no="${esc(i.no)}" title="Per E-Mail senden">${ico('mail')}Senden</button>` : ''}${st === 'paid' ? `<button class="btn sm" data-ld="unpaid" data-no="${esc(i.no)}">Offen</button>` : `<button class="btn sm" data-ld="paid" data-no="${esc(i.no)}">Bezahlt</button>${st === 'overdue' ? `<button class="btn sm" data-ld="remind" data-no="${esc(i.no)}">${['Erinnerung', '1. Mahnung', '2. Mahnung'][Math.min(lv, 2)]}</button>` : ''}`}${i.data && TP ? `<button class="btn sm ghost" data-ld="again" data-no="${esc(i.no)}" title="Als Vorlage für eine neue Rechnung">Kopie</button>` : ''}<button class="ibtn sm" data-ld="del" data-no="${esc(i.no)}" title="Aus der Liste entfernen">${ico('trash')}</button></td></tr>`; }).join('')}</tbody></table></div>
+            ${L.parseBank ? `<div class="unibar" style="margin-top:10px"><label class="btn" style="cursor:pointer">${ico('upload')}Kontoauszug abgleichen<input type="file" accept=".csv,.txt,.xml,.camt,text/csv,application/xml" data-bank hidden></label><span class="note">CSV oder CAMT aus dem Online-Banking: bezahlte Rechnungen werden erkannt</span></div>` : ''}
             <p class="note">Rechnungen aus dem Assistenten landen automatisch hier. Gespeichert auf diesem Gerät.</p>`
               : '<p class="note">Noch keine Rechnungen. Erstelle eine mit „+ Rechnung“; sie erscheint dann hier mit Fälligkeit und Status.</p>';
           } else if (tab === 'off') {
@@ -1273,6 +1274,17 @@
               <td class="ldact">${r.next <= Date.now() && r.on ? `<button class="btn sm primary" data-rc="now" data-id="${r.id}">Jetzt erstellen</button>` : ''}<button class="btn sm ghost" data-rc="toggle" data-id="${r.id}">${r.on ? 'Pausieren' : 'Fortsetzen'}</button><button class="ibtn sm" data-rc="del" data-id="${r.id}" title="Beenden">${ico('trash')}</button></td></tr>`; }).join('')}</tbody></table></div>
               <p class="note">Fällige Rechnungen werden beim Öffnen der Bibliothek vorgeschlagen und mit neuer Nummer, heutigem Datum und Leistungszeitraum erstellt.</p>`
               : '<p class="note">Keine wiederkehrenden Rechnungen. Beim Erstellen einer Rechnung „Wiederholen: monatlich“ (oder vierteljährlich, jährlich) wählen – etwa für Wartungsverträge, Unterricht oder Miete.</p>';
+          } else if (tab === 'time') {
+            const T = L.times, run = T.running(), CU = L.customers.list(), cn = cid => (L.customers.get(cid) || {}).name || 'ohne Kunde';
+            const list = T.list().slice(0, 200), open = list.filter(t => t.end && !t.billed);
+            const byC = new Map(); open.forEach(t => { const k = t.cid || ''; byC.set(k, (byC.get(k) || 0) + T.hours(t) * (t.rate || 0)); });
+            const fmtH = h => String(h).replace('.', ',') + ' Std.';
+            body.innerHTML = `<div class="unibar timer${run ? ' on' : ''}">${run ? `<b class="tclock" data-start="${run.start}">0:00:00</b><span>${esc(cn(run.cid))}${run.project ? ' · ' + esc(run.project) : ''}</span><button class="btn primary" data-tm="stop">Stopp</button>`
+              : `<select class="field" id="tmC"><option value="">ohne Kunde</option>${CU.map(c => `<option value="${c.id}" ${c.id === lsGet('pdfwb.tm.cid') ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select><input class="field" id="tmP" placeholder="Projekt oder Tätigkeit" value="${esc(lsGet('pdfwb.tm.p') || '')}" style="flex:1;min-width:140px"><input class="field" id="tmR" inputmode="decimal" placeholder="€/Std." value="${esc(lsGet('pdfwb.tm.r') || '')}" style="width:90px"><button class="btn primary" data-tm="start">Start</button><button class="btn ghost" data-tm="add">+ Zeit nachtragen</button>`}</div>
+              ${open.length ? `<div class="ldtiles">${[...byC.entries()].map(([c, v]) => `<div><b>${F.eur(v)}</b><small>${esc(cn(c || null))} · ${fmtH(open.filter(t => (t.cid || '') === c).reduce((a, t) => a + T.hours(t), 0))}</small>${TP ? `<button class="btn sm" data-tm="bill" data-c="${c}">Abrechnen</button>` : ''}</div>`).join('')}</div>` : ''}
+              ${list.length ? `<div class="ldtab"><table><thead><tr><th>Datum</th><th>Kunde</th><th>Tätigkeit</th><th class="r">Dauer</th><th>Status</th><th></th></tr></thead><tbody>${list.map(t => `<tr class="${t.billed ? 'paid' : ''}"><td>${F.de(t.start)} <small class="note">${new Date(t.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</small></td><td>${esc(cn(t.cid))}</td><td>${esc(t.project || '')}</td><td class="r">${t.end ? fmtH(T.hours(t)) : 'läuft'}</td><td>${t.billed ? `<span class="st ok">abgerechnet ${esc(t.billed)}</span>` : '<span class="st">offen</span>'}</td><td class="ldact">${t.billed ? '' : `<button class="ibtn sm" data-tm="del" data-id="${t.id}" title="Löschen">${ico('trash')}</button>`}</td></tr>`).join('')}</tbody></table></div>`
+                : '<p class="note">Starte die Uhr, wenn du für einen Kunden arbeitest. Die Zeiten werden auf Viertelstunden gerundet und mit einem Klick zur Rechnung.</p>'}`;
+            const ck = body.querySelector('.tclock'); if (ck) { const tick = () => { if (!ck.isConnected) return; const s0 = Math.floor((Date.now() - +ck.dataset.start) / 1000); ck.textContent = `${Math.floor(s0 / 3600)}:${String(Math.floor(s0 / 60) % 60).padStart(2, '0')}:${String(s0 % 60).padStart(2, '0')}`; setTimeout(tick, 1000); }; tick(); }
           } else if (tab === 'tax') {
             body.innerHTML = `<div class="unibar"><label class="fld" style="margin:0"><span>Jahr</span><select class="field" id="txYear">${[0, 1, 2, 3].map(k => new Date().getFullYear() - k).map(y => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('')}</select></label></div><div id="txOut"><p class="note">Belege werden gesammelt …</p></div>`;
             d.querySelector('#txYear').onchange = e => { year = +e.target.value; render(); };
@@ -1303,6 +1315,19 @@
         };
         const newDoc = async (kind, pre) => { close(); const r = await TP.assistant(kind, pre || {}); if (r) { await importInvoice(r, false); toast(`${kind === 'invoice' ? 'Rechnung' : 'Angebot'} ${r.meta ? r.meta.no : ''} erstellt`); } ledgerDialog(kind === 'invoice' ? 'inv' : 'off'); };
         render();
+        d.addEventListener('change', async e => {
+          if (!e.target.matches('[data-bank]') || !e.target.files[0]) return;
+          let tx; try { tx = L.parseBank(await e.target.files[0].text()); } catch (er) { toast('Kontoauszug nicht lesbar: ' + er.message); return; }
+          const res = L.matchBank(tx), hits = res.filter(r => r.inv);
+          if (!hits.length) { toast(`${tx.filter(t => t.amount > 0).length} Zahlungseingänge gelesen – keine passt zu einer offenen Rechnung.`); e.target.value = ''; return; }
+          const ok = await dialog(`<h2>Zahlungseingänge zuordnen</h2><p class="lead">${hits.length} von ${res.length} Eingängen passen zu offenen Rechnungen. Häkchen setzen, was als bezahlt gelten soll.</p>
+            <div class="ldtab"><table><thead><tr><th></th><th>Eingang</th><th>Von / Zweck</th><th class="r">Betrag</th><th>Rechnung</th></tr></thead><tbody>${hits.map((r, i) => `<tr><td><input type="checkbox" data-hit="${i}" ${r.sure ? 'checked' : ''}></td><td>${F.de(r.tx.date)}</td><td style="white-space:normal;max-width:320px"><b>${esc(r.tx.who || '')}</b><br><small class="note">${esc(r.tx.text.slice(0, 140))}</small></td><td class="r">${F.eur(r.tx.amount)}</td><td><b>${esc(r.inv.no)}</b> ${esc(r.inv.customer || '')}<br><small class="note">${esc(r.why)}</small></td></tr>`).join('')}</tbody></table></div>
+            <div class="acts"><button class="btn" data-x="0">Abbrechen</button><button class="btn primary" data-x="1">Als bezahlt markieren</button></div>`, {
+            wide: true, onOpen: (dd, cl) => dd.addEventListener('click', ev => { const x = ev.target.closest('[data-x]'); if (x) cl(x.dataset.x === '1' ? $$('[data-hit]:checked', dd).map(c => +c.dataset.hit) : null); }),
+          });
+          e.target.value = '';
+          if (ok && ok.length) { ok.forEach(i => L.update(hits[i].inv.no, { paid: +hits[i].tx.date, paidHow: 'bank' })); toast(`${ok.length} ${ok.length === 1 ? 'Rechnung' : 'Rechnungen'} als bezahlt markiert`); render(); }
+        });
         d.addEventListener('click', async e => {
           const t = e.target.closest('[data-t]'); if (t) { tab = t.dataset.t; render(); return; }
           const b = e.target.closest('[data-ld]');
@@ -1351,6 +1376,27 @@
             else if (rc.dataset.rc === 'now') { busy('Rechnung wird erstellt …'); try { const res = await TP.fromRecurring(r); await importInvoice(res, false); toast(`Rechnung ${res.meta.no} erstellt`); } catch (er) { toast(er.message || String(er)); } busy(false); tab = 'inv'; }
             render(); return;
           }
+          const tm = e.target.closest('[data-tm]');
+          if (tm) {
+            const T = L.times, k = tm.dataset.tm;
+            if (k === 'start') { const c = d.querySelector('#tmC').value, pr = d.querySelector('#tmP').value.trim(), rt = String(d.querySelector('#tmR').value).replace(',', '.'); lsSet('pdfwb.tm.cid', c); lsSet('pdfwb.tm.p', pr); lsSet('pdfwb.tm.r', rt); T.start({ cid: c || null, project: pr, rate: +rt || 0 }); }
+            else if (k === 'stop') { const r = T.stop(); toast(r ? `${String(T.hours(r)).replace('.', ',')} Std. erfasst` : 'Unter einer Minute – nicht gespeichert'); }
+            else if (k === 'del' && await confirmDlg('Zeit löschen?', 'Der Eintrag wird entfernt.', 'Löschen', true)) T.remove(tm.dataset.id);
+            else if (k === 'add') {
+              const c = d.querySelector('#tmC').value, pr = d.querySelector('#tmP').value.trim(), rt = +String(d.querySelector('#tmR').value).replace(',', '.') || 0;
+              const v = await promptDlg('Zeit nachtragen', 'Datum und Dauer, z. B. „15.12.2026 2,5“', new Date().toLocaleDateString('de-DE') + ' 1', 'Eintragen'); if (!v) return;
+              const m = /^(\S+)\s+([\d,.]+)/.exec(v.trim()), day = m && F.pDate(m[1]), h = m && parseFloat(m[2].replace(',', '.'));
+              if (!day || !(h > 0)) { toast('Bitte so eingeben: 15.12.2026 2,5'); return; }
+              day.setHours(9, 0, 0, 0); T.save({ start: +day, end: +day + h * 36e5, cid: c || null, project: pr, rate: rt });
+            } else if (k === 'bill') {
+              const cid = tm.dataset.c || null, items = T.items(cid); if (!items.length) return;
+              const c = cid ? L.customers.get(cid) : null; close();
+              const r = await TP.assistant('invoice', { cid, to: c ? c.address : '', buyerEmail: c ? c.email : '', buyerVatId: c ? c.vatId : '', leitweg: c ? c.leitweg : '', formal: c ? c.formal : true, items: items.map(({ ids, ...it }) => it) });
+              if (r) { T.markBilled(items.flatMap(i => i.ids), r.meta ? r.meta.no : 'Rechnung'); await importInvoice(r, false); toast(`Rechnung ${r.meta ? r.meta.no : ''} erstellt`); }
+              ledgerDialog('time'); return;
+            }
+            render(); return;
+          }
           const tx = e.target.closest('[data-tx]');
           if (tx && d._anlage) {
             if (tx.dataset.tx === 'pdf') { const bytes = await L.anlagePdf(d._anlage); const doc = await importBytes(bytes, `Ausfüllhilfe Anlage EÜR ${year}`, targetFolder()); close(); openDoc(doc.id); }
@@ -1365,6 +1411,12 @@
         L.onChange(() => { if (tab !== 'tax') render(); });
       },
     });
+  }
+  /* laufende Stundenerfassung oben in der Bibliothek (2.2) */
+  function timeStrip() {
+    const L = window.WBLedger, r = L && L.times && L.times.running(); if (!r || V.q) return '';
+    const c = r.cid && L.customers.get(r.cid);
+    return `<div class="unistrip" style="--mc:var(--accent)">${ico('clock')}<span><b>Zeit läuft</b> seit ${new Date(r.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · ${esc(c ? c.name : 'ohne Kunde')}${r.project ? ' · ' + esc(r.project) : ''}</span><button class="btn sm primary" onclick="WBLedger.times.stop();this.closest('.unistrip').remove()">Stopp</button><button class="btn sm ghost" data-uni="time">Zeiten</button></div>`;
   }
   /* ---------- Studium: Semester, Module, Stundenplan, Erinnerungen (2.1) ---------- */
   const UNI = window.WBUni || null;
@@ -1415,6 +1467,7 @@
       const k = b.dataset.uni, D = UNI.data(), mod = D.modules.find(m => m.id === b.dataset.mod) || null;
       if (k === 'note') lectureNotebook(mod, b.dataset.ev ? (UNI.now() || {}).ev : null);
       else if (k === 'folder') go({ kind: 'folder', id: b.dataset.f });
+      else if (k === 'time') ledgerDialog('time');
       else uniDialog();
     });
   }
