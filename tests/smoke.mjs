@@ -52,6 +52,7 @@ try {
     const { p, ctx } = await page();
     await p.goto(BASE + 'index.html'); await p.waitForSelector('.page canvas');
     const r = await p.evaluate(async () => {
+      await WBLazy.ready; // ab 2.2 später geladen
       const P = { name: 'Max Muster', company: 'Muster IT', street: 'Weg 1', city: '33602 Bielefeld', email: 'a@b.de', phone: '0521 1', taxId: '1/2/3', iban: 'DE89 3704 0044 0532 0130 00', kleinunternehmer: true, vat: 19 };
       const data = { profile: P, to: 'Kunde GmbH\nStr. 2\n49074 Osnabrück', toName: 'Kunde GmbH', no: 'RE-1', date: '20.11.2026', items: [{ desc: 'Leistung', qty: '2', unit: 'Std.', price: '50' }], terms: 14 };
       const inv = await WBTemplates.invoicePdf('invoice', data);
@@ -93,6 +94,29 @@ try {
     await p.goto(BASE + 'index.html'); await p.waitForSelector('.page canvas');
     const h = await p.$eval('.top', e => e.getBoundingClientRect().height);
     ok(h < 70, 'Kopfzeile bei 360px einzeilig (' + Math.round(h) + 'px)');
+    await ctx.close();
+  }
+  // 6 Version 2.2: Lernplan, Kontoabgleich, Stundenerfassung, später geladene Module
+  {
+    const { p, ctx, errors } = await page();
+    await p.goto(BASE + 'library.html'); await p.waitForSelector('#nav .nitem');
+    const r = await p.evaluate(async () => {
+      await WBLazy.ready;
+      const U = WBUni; U.addSemester({}); const m = U.addModule({ name: 'Datenbanken', ects: 5, exam: Date.now() + 10 * 864e5 });
+      U.setUnits(m.id, ['K1', 'K2', 'K3', 'K4']); const sch = U.schedule();
+      const units = sch.flatMap(d => d.items).filter(i => i.unit).length, exam = sch.some(d => d.items.some(i => i.exam));
+      WBTemplates.saveProfile({ name: 'Max', kleinunternehmer: true });
+      await WBTemplates.create('invoice', { profile: WBTemplates.profile(), to: 'Studio Nord', toName: 'Studio Nord', no: 'RE-77', date: '01.12.2026', items: [{ desc: 'X', qty: '1', price: '500' }], terms: 14, formal: true });
+      const csv = 'Buchungstag;Verwendungszweck;Beguenstigter/Zahlungspflichtiger;Betrag\n10.12.2026;Rechnung RE-77;Studio Nord;500,00\n11.12.2026;Miete;Vermieter;-300,00';
+      const mt = WBLedger.matchBank(WBLedger.parseBank(csv));
+      const T = WBLedger.times; T.save({ start: Date.now() - 3 * 36e5, end: Date.now() - 36e5 - 10 * 6e4, project: 'Web', rate: 60 });
+      return { units, exam, match: mt.length === 1 && mt[0].inv && mt[0].inv.no, items: T.items(null).map(i => i.qty), lazy: !!(window.WBCompare && window.WBEInvoice), supa: !!window.supabase };
+    });
+    ok(r.units === 4 && r.exam, 'Lernplan verteilt Stoff bis zur Prüfung ' + JSON.stringify(r));
+    ok(r.match === 'RE-77', 'Kontoauszug: Rechnung erkannt');
+    ok(r.items[0] === '1,75', 'Stundenerfassung rundet auf Viertelstunden (' + r.items + ')');
+    ok(r.lazy, 'Später geladene Module sind da');
+    ok(!errors.length, '2.2 ohne Fehler ' + errors.join(' | '));
     await ctx.close();
   }
 } catch (e) { console.error(e); failed++; }

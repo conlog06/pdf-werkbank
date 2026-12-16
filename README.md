@@ -9,6 +9,19 @@ Eigener PDF-Editor, der komplett im Browser läuft: am Computer, auf dem iPad mi
 
 Beim ersten Start wird ein Beispieldokument geladen. Eigene Dateien öffnest du über **Öffnen** oder per Drag & Drop ins Fenster.
 
+## Neu in Version 2.2
+
+- **Lernplan:** Pro Modul Kapitel oder Themen eintragen (oder die Skripte aus dem Modulordner übernehmen). Die Werkbank verteilt sie auf deine Lerntage bis zur Prüfung, hält die letzten Tage zum Wiederholen frei und zeigt „Heute lernen“ in der Bibliothek. Abhaken, Lerntage wählen, als Kalenderdatei exportieren; die tägliche Erinnerung nennt die Themen des Tages.
+- **Stundenplan abonnieren:** Kalender-Link (iCal/webcal) aus LSF, HISinOne, Stud.IP oder Outlook eintragen; der Plan aktualisiert sich alle 6 Stunden. In Desktop- und Android-App immer, im Browser nur, wenn der Hochschulserver es zulässt.
+- **Probeklausur im Stil alter Klausuren:** Alte Klausuren (PDF) als Vorbild wählen – die KI übernimmt Aufgabentypen, Operatoren und Punkteverteilung und stellt neue Aufgaben zum Stoff.
+- **Lerngruppe:** Ein Modul mit allen Skripten, Markierungen, Lernkarten und dem Stoffplan als eine Datei (`.lernmodul`) teilen; in der Bibliothek der anderen landet alles im passenden Modulordner.
+- **Kontoauszug abgleichen:** CSV (Sparkasse, Volksbank, DKB, ING, Commerzbank, N26 …) oder CAMT.053 einlesen; Zahlungseingänge werden offenen Rechnungen zugeordnet (Rechnungsnummer im Verwendungszweck, sonst Betrag und Name) und nach Bestätigung als bezahlt markiert.
+- **Stundenerfassung:** Uhr pro Kunde und Projekt starten (auch in der Bibliothek sichtbar), Zeiten nachtragen, auf Viertelstunden gerundet mit einem Klick abrechnen.
+- **Angebot annehmen:** Angebote enthalten eine Auftragsbestätigung mit ausfüllbaren Feldern (Name, Ort/Datum, Unterschrift) und einem Link „Angebot per E-Mail annehmen“.
+- **Englisch:** Rund 300 weitere Dialoge, Knöpfe und Meldungen übersetzt.
+- **Schnellerer Start:** Selten gebrauchte Module, die Sync-Bibliothek und das englische Wörterbuch werden erst nach dem ersten Bild bzw. nur bei Bedarf geladen (Bibliothek auf langsamem Netz rund 20 % schneller benutzbar).
+- **iPhone und iPad:** Die App-Pipeline baut zusätzlich eine iOS-App (siehe README der App).
+
 ## Neu in Version 2.1
 
 - **Startseite:** `start.html` stellt die Werkbank mit Video, Bildern und Download-Links (neueste Version automatisch) vor.
