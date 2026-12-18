@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Angebot ansehen und annehmen</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>
+:root{--ink:#1b2130;--muted:#5f6878;--line:#dde1e8;--bg:#f6f7f9;--raise:#fff;--accent:#1f4fd8;--ok:#1a7f45;--bad:#c4352b;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root{--ink:#e8ebf1;--muted:#9aa3b2;--line:#2b3240;--bg:#12161d;--raise:#1a1f29;--accent:#6b8cff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}
+main{width:min(760px,100% - 32px);margin:32px auto}
+.card{background:var(--raise);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:16px}
+h1{font-size:clamp(24px,4vw,32px);line-height:1.15;margin:0 0 6px}.muted{color:var(--muted)}
+.sum{display:flex;gap:24px;flex-wrap:wrap;margin:14px 0}.sum div b{display:block;font-size:22px}
+iframe{width:100%;height:70vh;border:1px solid var(--line);border-radius:12px;background:#fff}
+label{display:block;margin:12px 0 4px;font-weight:600;font-size:14px}
+input[type=text],textarea{width:100%;font:inherit;color:inherit;background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:14px 0}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+button,.btn{height:46px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:var(--raise);color:var(--ink);font:600 15px system-ui,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.p{background:var(--accent);border-color:var(--accent);color:#fff}button:disabled{opacity:.5;cursor:default}
+.state{padding:14px 16px;border-radius:12px;font-weight:600}.state.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}.state.bad{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+footer{color:var(--muted);font-size:13px;text-align:center;margin:24px 0}
+</style>
+</head>
+<body>
+<main id="app"><div class="card"><p class="muted">Angebot wird geladen …</p></div></main>
+<footer>Erstellt mit PDF Werkbank</footer>
+<script src="js/config.js"></script>
+<script>
+{
+  const C = window.WB_CONFIG || {}, P = new URLSearchParams(location.search), id = P.get('o'), tok = P.get('t'), app = document.getElementById('app');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const eur = n => (+n || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+  const rpc = async (fn, body) => { const r = await fetch(`${C.supabaseUrl}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: C.supabaseKey, authorization: 'Bearer ' + C.supabaseKey, 'content-type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => null); if (!r.ok) throw new Error((j && (j.message || j.hint)) || 'Fehler ' + r.status); return j; };
+  const fail = m => { app.innerHTML = `<div class="card"><h1>Angebot nicht verfügbar</h1><p class="muted">${esc(m)}</p></div>`; };
+  (async () => {
+    if (!id || !tok || !C.supabaseUrl) return fail('Der Link ist unvollständig.');
+    let o; try { o = await rpc('wb_offer_get', { p_id: id, p_token: tok }); } catch (e) { return fail('Das Angebot konnte nicht geladen werden. ' + e.message); }
+    if (!o) return fail('Dieses Angebot gibt es nicht (mehr). Bitte beim Absender nachfragen.');
+    let url = '';
+    if (o.pdf) { const b = Uint8Array.from(atob(o.pdf), c => c.charCodeAt(0)); url = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })); }
+    const done = o.status !== 'open';
+    app.innerHTML = `<div class="card"><p class="muted">Angebot von ${esc(o.sender)}</p><h1>Angebot ${esc(o.no)}</h1>
+      <div class="sum"><div><span class="muted">Für</span><b>${esc(o.customer)}</b></div><div><span class="muted">Gesamtbetrag</span><b>${eur(o.total)}</b></div>${o.valid_until ? `<div><span class="muted">Gültig bis</span><b>${esc(o.valid_until)}</b></div>` : ''}</div>
+      ${url ? `<div class="acts" style="margin:0 0 12px"><a class="btn" href="${url}" download="Angebot ${esc(o.no)}.pdf">PDF herunterladen</a></div><iframe src="${url}" title="Angebot als PDF"></iframe>` : ''}</div>
+      <div class="card" id="ans">${done ? `<div class="state ${o.status === 'accepted' ? 'ok' : 'bad'}">${o.status === 'accepted' ? 'Dieses Angebot wurde angenommen' : 'Dieses Angebot wurde abgelehnt'}${o.answered_at ? ' am ' + new Date(o.answered_at).toLocaleDateString('de-DE') : ''}.</div>`
+        : `<h2 style="margin:0 0 4px">Ihre Antwort</h2><form id="f"><label for="nm">Name (und Firma)</label><input type="text" id="nm" autocomplete="name" required minlength="2">
+          <label for="nt">Nachricht (optional)</label><textarea id="nt" rows="3"></textarea>
+          <label class="chk"><input type="checkbox" id="ok" required> Ich nehme das Angebot ${esc(o.no)} über ${eur(o.total)} verbindlich an.</label>
+          <div class="acts"><button class="p" type="submit">Angebot annehmen</button><button type="button" id="no">Ablehnen</button></div></form>`}</div>`;
+    const f = document.getElementById('f'); if (!f) return;
+    const send = async acc => {
+      const nm = document.getElementById('nm').value.trim(); if (nm.length < 2) { document.getElementById('nm').focus(); return; }
+      if (acc && !document.getElementById('ok').checked) { document.getElementById('ok').focus(); return; }
+      f.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      try { await rpc('wb_offer_answer', { p_id: id, p_token: tok, p_accept: acc, p_name: nm, p_note: document.getElementById('nt').value }); document.getElementById('ans').innerHTML = `<div class="state ${acc ? 'ok' : 'bad'}">${acc ? 'Vielen Dank! Das Angebot ist angenommen – der Absender wird benachrichtigt.' : 'Ihre Absage ist übermittelt. Vielen Dank für die Rückmeldung.'}</div>`; }
+      catch (e) { f.querySelectorAll('button').forEach(b => { b.disabled = false; }); let er = document.getElementById('er'); if (!er) { er = document.createElement('p'); er.id = 'er'; er.className = 'state bad'; f.appendChild(er); } er.textContent = 'Senden fehlgeschlagen: ' + e.message; }
+    };
+    f.addEventListener('submit', e => { e.preventDefault(); send(true); });
+    document.getElementById('no').addEventListener('click', () => send(false));
+  })();
+}
+</script>
+</body>
+</html>

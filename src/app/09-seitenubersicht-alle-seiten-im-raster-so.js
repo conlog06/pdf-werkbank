@@ -480,7 +480,7 @@ function studyOverlay(mode = 'learn') {
     }
     const c = queue[i], n = c.pid ? pageNo(c.pid) : null;
     if (mode === 'quiz' && !curOpts) curOpts = opts(c);
-    el.innerHTML = `<div class="sbox"><header><b>${mode === 'quiz' ? 'Quiz' : 'Lernen'}</b><span class="note">${i + 1} / ${queue.length}</span><span class="grow"></span>${n ? `<button class="btn" data-s="page">Seite ${n}</button>` : ''}<button class="ibtn" data-s="edit" title="Karte bearbeiten">${icon('edittext')}</button><button class="ibtn" data-s="close" title="Beenden (Esc)">✕</button></header>
+    el.innerHTML = `<div class="sbox"><header><b>${mode === 'quiz' ? 'Quiz' : 'Lernen'}</b><span class="note">${i + 1} / ${queue.length}</span><span class="grow"></span>${n ? `<button class="btn" data-s="page">Seite ${n}</button>` : ''}${queue[i].rec && (S.recs || []).some(x => x.id === queue[i].rec) ? `<button class="btn" data-s="hear" title="Die Stelle in der Aufnahme anhören">${icon('play')}Anhören</button>` : ''}<button class="ibtn" data-s="edit" title="Karte bearbeiten">${icon('edittext')}</button><button class="ibtn" data-s="close" title="Beenden (Esc)">✕</button></header>
       <div class="sprog"><i style="width:${i / queue.length * 100}%"></i></div>
       <div class="scard"><div class="sq">${esc(c.front)}</div>${mode === 'quiz'
         ? `<div class="sopts">${curOpts.map((o, k) => `<button class="sopt${pick != null ? (o === c.back ? ' ok' : k === pick ? ' bad' : '') : ''}" data-o="${k}" ${pick != null ? 'disabled' : ''}><kbd>${k + 1}</kbd>${esc(o)}</button>`).join('')}</div>${pick != null ? '<button class="btn primary snext" data-s="next">Weiter (Leertaste)</button>' : ''}`
@@ -529,6 +529,7 @@ function studyOverlay(mode = 'learn') {
     else if (s.dataset.s === 'next') next();
     else if (s.dataset.s === 'page') { const c = queue[i]; close(); scrollToPage(pageNo(c.pid) - 1); if (c.src) setTimeout(() => gotoAnnot(c.src), 150); }
     else if (s.dataset.s === 'edit') { const c = S.cards.find(x => x.id === queue[i].id); if (c) { close(); cardDialog(c); } }
+    else if (s.dataset.s === 'hear') { const c = queue[i]; openPlayer(c.rec, c.recT || 0); }
   });
   render();
 }

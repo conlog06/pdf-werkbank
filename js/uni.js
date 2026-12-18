@@ -270,7 +270,22 @@
     try { const res = importIcs(await fetchText(D.icsUrl)); D.icsAt = Date.now(); D.icsErr = null; save(); return res; }
     catch (e) { D.icsErr = e.message; save(); return null; }
   }
+
+  /* ---------- 2.3: Notenrechner ----------
+   * Welche Durchschnittsnote brauche ich in den noch offenen Modulen (ohne Note), um insgesamt target zu erreichen?
+   * Gewichtung nach ECTS; die Endnote wird (wie meist in Prüfungsordnungen) nach der ersten Nachkommastelle abgeschnitten,
+   * deshalb zählt alles unter target + 0,1. */
+  function needed(target, mods = D.modules) {
+    const t = pGrade(target); if (t == null) return null;
+    let s = 0, w = 0, open = 0;
+    for (const m of mods) { const g = pGrade(m.grade), e = +m.ects || 0; if (g != null && g <= 4) { s += g * e; w += e; } else if (g == null && !m.passed) open += e; }
+    if (!open) return { open: 0, need: null, possible: (w ? s / w : 5) < t + 0.1 };
+    const limit = t + 0.0999; // 2,0 erreicht man noch mit 2,0999…
+    const need = (limit * (w + open) - s) / open;
+    return { open, need: Math.floor(need * 10) / 10, possible: need >= 1, easy: need > 4 };
+  }
   global.WBUni = {
+    needed,
     setUnits, toggleUnit, schedule, todayPlan, progress, planIcs, learnCfg, subscribe, refreshSub, fetchText, dayKey,
     data: () => D, save, onChange: f => subs.push(f), semesterFor, addSemester, addModule, updModule, delModule,
     average, pGrade, parseIcs, importIcs, linkTitle, list, week, now, upcomingExams, moduleForTitle, norm, reminders,
