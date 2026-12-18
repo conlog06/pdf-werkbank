@@ -284,7 +284,26 @@
     const need = (limit * (w + open) - s) / open;
     return { open, need: Math.floor(need * 10) / 10, possible: need >= 1, easy: need > 4 };
   }
+
+  /* ---------- 2.3: Daten für das Android-Widget „Heute“ (Capacitor Preferences → SharedPreferences) ---------- */
+  function widgetData() {
+    const t = Date.now(), hm = x => new Date(x).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const end = new Date(); end.setHours(23, 59, 59, 999);
+    const lec = list(t - 90 * 6e4, +end).filter(e => !e.allDay && e.end > t)[0];
+    const tp = todayPlan().filter(i => i.unit || i.review);
+    const ex = upcomingExams(60)[0], dd = ex ? Math.ceil((ex.at - t) / DAY) : 0;
+    return { at: t, next: lec ? `${lec.at <= t ? 'Jetzt' : hm(lec.at)}: ${lec.title}${lec.room ? ' · ' + lec.room : ''}` : 'Keine Vorlesung mehr heute',
+      learn: tp.map(i => i.review ? `Wiederholen: ${i.mod.name}` : `${i.mod.name} – ${i.unit.t}`), learnEmpty: 'Heute nichts im Lernplan',
+      exam: ex ? `Prüfung ${ex.mod ? ex.mod.name : ex.title || ''} ${dd <= 0 ? 'heute' : dd === 1 ? 'morgen' : `in ${dd} Tagen`}` : '' };
+  }
+  async function widgetSync() {
+    const PR = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.Preferences; if (!PR) return;
+    try { await PR.set({ key: 'wb.widget', value: JSON.stringify(widgetData()) }); } catch (e) { /* egal */ }
+  }
+  subs.push(() => widgetSync());
+  if (global.document) { setTimeout(widgetSync, 3000); setInterval(widgetSync, 15 * 6e4); }
   global.WBUni = {
+    widgetData, widgetSync,
     needed,
     setUnits, toggleUnit, schedule, todayPlan, progress, planIcs, learnCfg, subscribe, refreshSub, fetchText, dayKey,
     data: () => D, save, onChange: f => subs.push(f), semesterFor, addSemester, addModule, updModule, delModule,

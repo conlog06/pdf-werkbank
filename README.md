@@ -9,6 +9,18 @@ Eigener PDF-Editor, der komplett im Browser läuft: am Computer, auf dem iPad mi
 
 Beim ersten Start wird ein Beispieldokument geladen. Eigene Dateien öffnest du über **Öffnen** oder per Drag & Drop ins Fenster.
 
+## Neu in Version 2.3
+
+- **Notenrechner:** Unter Studium › Module den Ziel-Gesamtschnitt eintragen – die Werkbank rechnet aus, welchen Schnitt du in den noch offenen Modulen (nach ECTS) brauchst, oder ob das Ziel schon sicher bzw. nicht mehr erreichbar ist.
+- **Lernkarten aus der Vorlesung mit Sprungmarke:** Karten aus dem Transkript merken sich die Stelle der Aufnahme; beim Lernen spielt „Anhören“ genau diese Stelle ab.
+- **Lerngruppe live:** Beim Modul „Live“ tippen – alle Skripte des Modulordners werden gemeinsam bearbeitbar und mit einem einzigen Link (plus QR-Code) geteilt. Wer ihn öffnet, bekommt das Modul samt Liste der gemeinsamen Dokumente.
+- **Kleinunternehmer-Wächter:** Rechnungen › Steuer zeigt, wie viel der Grenze nach § 19 UStG genutzt ist (25.000 € Vorjahr bzw. im Gründungsjahr, 100.000 € laufendes Jahr); ab 90 % erscheint ein Hinweis in der Bibliothek und beim Erstellen von Rechnungen.
+- **Export für den Steuerberater:** Ein ZIP mit DATEV-Buchungsstapel (EXTF, SKR03-Vorschlag), EÜR-Liste, Rechnungsausgangsbuch, Ausfüllhilfe und allen Rechnungs- und Beleg-PDFs des Jahres.
+- **Angebote online annehmen:** „Online-Link“ beim Angebot erstellt eine Seite (`accept.html`), auf der der Kunde das Angebot ansieht und mit Namen annimmt oder ablehnt; die Antwort erscheint unter „Angebote“. Einmalig nötig: `supabase/offers.sql` im Supabase-SQL-Editor ausführen.
+- **Texterkennung im Hintergrund:** Läuft jetzt mit Fortschrittsanzeige unten rechts, die Bibliothek bleibt bedienbar. Importierte Scans ohne Text werden automatisch durchsuchbar gemacht (abschaltbar in den Einstellungen).
+- **Barrierefreiheit:** Automatische Prüfung (axe, WCAG 2 A/AA) ohne Fehler auf Bibliothek, Editor, Menü und den wichtigsten Dialogen; höherer Kontrast, wenn er im System eingestellt ist.
+- **Android-Widget** „Heute“ und **TestFlight-Vorbereitung** für iOS (siehe README der App).
+
 ## Neu in Version 2.2
 
 - **Lernplan:** Pro Modul Kapitel oder Themen eintragen (oder die Skripte aus dem Modulordner übernehmen). Die Werkbank verteilt sie auf deine Lerntage bis zur Prüfung, hält die letzten Tage zum Wiederholen frei und zeigt „Heute lernen“ in der Bibliothek. Abhaken, Lerntage wählen, als Kalenderdatei exportieren; die tägliche Erinnerung nennt die Themen des Tages.

@@ -119,6 +119,26 @@ try {
     ok(!errors.length, '2.2 ohne Fehler ' + errors.join(' | '));
     await ctx.close();
   }
+  // 7 Version 2.3: Notenrechner, Kleinunternehmergrenze, DATEV, Barrierefreiheit-Grundlagen
+  {
+    const { p, ctx, errors } = await page();
+    await p.goto(BASE + 'library.html'); await p.waitForSelector('#nav .nitem');
+    const r = await p.evaluate(async () => {
+      await WBLazy.ready;
+      const need = WBUni.needed('2,0', [{ grade: '1,7', ects: 8 }, { grade: '2,4', ects: 5 }, { grade: null, ects: 11 }]);
+      WBTemplates.saveProfile({ name: 'Max', kleinunternehmer: true });
+      await WBTemplates.create('invoice', { profile: WBTemplates.profile(), to: 'A', toName: 'A', no: 'RE-9', date: '01.03.2026', items: [{ desc: 'X', qty: '1', price: '24000' }], terms: 14, formal: true });
+      WBLedger.update('RE-9', { paid: +new Date(2026, 2, 10) }); localStorage.setItem('pdfwb.ku.founded', '2026');
+      const k = WBLedger.ku(2026), dv = WBLedger.datev(2026, [], { klein: true });
+      return { need: need.need, ku: k.level, lim: k.limCur, dv: dv.csv.split('\r\n')[2], tree: document.getElementById('tree').getAttribute('role') };
+    });
+    ok(r.need === 2.2, 'Notenrechner ' + r.need);
+    ok(r.ku === 'warn' && r.lim === 25000, 'Kleinunternehmergrenze im Gründungsjahr ' + r.ku);
+    ok(/^24000,00;"S";"EUR";;;;1200;8195;/.test(r.dv), 'DATEV-Buchung ' + r.dv);
+    ok(r.tree !== 'tree', 'Leerer Ordnerbaum ohne ungültige Rolle');
+    ok(!errors.length, '2.3 ohne Fehler ' + errors.join(' | '));
+    await ctx.close();
+  }
 } catch (e) { console.error(e); failed++; }
 await browser.close();
 console.log(failed ? `${failed} Fehler` : 'Alles in Ordnung');
